@@ -93,13 +93,22 @@ namespace Void2610.UnityTemplate
         /// <summary>目標とその子をまとめて囲む穴を、目標と同じ向きで padding だけ広げて開ける。目標が動いている間は呼ばない (呼んだ時点の位置に開く)</summary>
         public void FitHole(RectTransform target, float padding)
         {
-            var parent = (RectTransform)hole.parent;
             var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(target);
-            var position = parent.InverseTransformPoint(target.TransformPoint(bounds.center));
+            FitHole(target, new Rect(bounds.min, bounds.size), padding);
+        }
+
+        /// <summary>
+        /// space のローカル座標で表した矩形 (テキストの一部の語の範囲など) を囲む穴を、space と同じ向きで padding だけ広げて開ける。
+        /// space が動いている間は呼ばない (呼んだ時点の位置に開く)
+        /// </summary>
+        public void FitHole(RectTransform space, Rect localRect, float padding)
+        {
+            var parent = (RectTransform)hole.parent;
+            var position = parent.InverseTransformPoint(space.TransformPoint(localRect.center));
             // 傾いた目標を軸に沿った矩形で囲むと角が欠けるので、目標と同じ向きに回す
-            var rotation = Quaternion.Inverse(parent.rotation) * target.rotation;
-            var scale = target.lossyScale.x / parent.lossyScale.x;
-            SetHole(position, rotation, (Vector2)bounds.size * scale + Vector2.one * padding);
+            var rotation = Quaternion.Inverse(parent.rotation) * space.rotation;
+            var scale = space.lossyScale.x / parent.lossyScale.x;
+            SetHole(position, rotation, localRect.size * scale + Vector2.one * padding);
         }
 
         /// <summary>穴を anchoredPosition / sizeDelta の位置・大きさへ動かして開ける。回転は戻す</summary>
