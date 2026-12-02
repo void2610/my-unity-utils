@@ -140,6 +140,20 @@ namespace Void2610.UnityTemplate
         }
 
         /// <summary>
+        /// 再生ハンドルの再生がまだ鳴っているか。鳴り終わった・止めた・チャンネルが別の SE に再利用された場合は false
+        /// </summary>
+        /// <param name="handle"><see cref="PlaySe(string, float, float, bool)"/> 等が返した再生ハンドル</param>
+        public bool IsPlaying(int handle)
+        {
+            if (handle <= 0) return false;
+            for (var i = 0; i < _seAudioSourceList.Length; i++)
+            {
+                if (_seHandles[i] == handle) return _seAudioSourceList[i].isPlaying;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// 名前を指定してSEを再生
         /// </summary>
         /// <param name="seName">SE名</param>
