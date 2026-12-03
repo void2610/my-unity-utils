@@ -195,27 +195,52 @@ namespace Void2610.UnityTemplate
         }
 
         /// <summary>
-        /// 音量・長さ・フェードアウトを指定して SE を鳴らし、待たずに返す。長さで切る・フェードアウトは後ろで掛ける。
+        /// 音量・長さ・フェードアウトを指定して SE を鳴らし、待たずに返す (フェードインなしの <see cref="PlaySeWithFade"/>)
+        /// </summary>
+        public int PlaySeWithFadeOut(string seName, float volume = 1.0f, float seconds = 0f, float fadeOut = 0f, CancellationToken cancellationToken = default)
+            => PlaySeWithFade(seName, volume, seconds, 0f, fadeOut, cancellationToken);
+
+        /// <summary>
+        /// 音量・長さ・フェードイン・フェードアウトを指定して SE を鳴らし、待たずに返す。長さで切る・フェードは後ろで掛ける。
         /// ピッチは 1 に固定する (ランダムピッチでは長さが変わり、切る位置とフェードの始まりが決まらないため)
         /// </summary>
         /// <param name="seName">SE名</param>
         /// <param name="volume">音量倍率</param>
-        /// <param name="seconds">フェードを除いて鳴らす長さ (秒)。0 以下はクリップ全長</param>
+        /// <param name="seconds">フェードアウトを除いて鳴らす長さ (秒)。フェードインはこの長さの頭に含む。0 以下はクリップ全長</param>
+        /// <param name="fadeIn">鳴らし始めのフェードインの長さ (秒)。0 以下はフェードしない</param>
         /// <param name="fadeOut">フェードアウトの長さ (秒)。seconds が無ければクリップの終わりに合わせて掛ける。0 以下はフェードしない</param>
         /// <param name="cancellationToken">取り消すと後ろで掛けている切り・フェードをやめ、その場で音を止める</param>
         /// <returns>この再生の再生ハンドル (失敗時は 0)</returns>
-        public int PlaySeWithFadeOut(string seName, float volume = 1.0f, float seconds = 0f, float fadeOut = 0f, CancellationToken cancellationToken = default)
+        public int PlaySeWithFade(string seName, float volume, float seconds, float fadeIn, float fadeOut, CancellationToken cancellationToken = default)
         {
             var handle = PlaySe(seName, volume, 1f);
+            if (handle <= 0) return handle;
+            if (fadeIn > 0f) FadeInSeAsync(handle, fadeIn, cancellationToken).Forget();
+
             var clipLength = GetSeLength(seName);
             // 長さが読めないときは切る位置もフェードの始まりも決まらないので、そのまま鳴らす
-            if (handle <= 0 || clipLength <= 0f) return handle;
+            if (clipLength <= 0f) return handle;
 
             // 鳴る長さは「フェードを除く長さ + フェード」で、クリップ全長を超える指定は全長で止める
             var playSeconds = seconds > 0f ? Mathf.Min(seconds + Mathf.Max(0f, fadeOut), clipLength) : clipLength;
             var fadeSeconds = Mathf.Clamp(fadeOut, 0f, playSeconds);
             if (fadeSeconds > 0f || playSeconds < clipLength) FadeOutSeAsync(handle, fadeSeconds, playSeconds - fadeSeconds, cancellationToken).Forget();
             return handle;
+        }
+
+        /// <summary>
+        /// 鳴らし始めた再生ハンドルの音量を 0 から登録音量まで上げる。取り消し・鳴り終わり・再利用されたチャンネルには触らない
+        /// </summary>
+        private async UniTaskVoid FadeInSeAsync(int handle, float fadeDuration, CancellationToken cancellationToken)
+        {
+            var source = FindSource(handle);
+            if (!source) return;
+            var targetVolume = source.volume;
+            source.volume = 0f;
+            await LMotion.Create(0f, targetVolume, fadeDuration)
+                .Bind(v => { if (IsPlaying(handle)) source.volume = v; })
+                .ToUniTask(cancellationToken)
+                .SuppressCancellationThrow();
         }
 
         /// <summary>
