@@ -66,6 +66,34 @@ Unityゲーム開発で頻繁に使用するユーティリティスクリプト
 - **TweetService.cs** - Twitter投稿サービス
 - **VersionText.cs** - バージョン情報表示
 
+### Editor/
+
+- **AudioImportBuildGuard.cs** - 音声が AudioClip として取り込めていないときにビルドを止める (下の「音声の取り込みの検査」)
+
+## 🔊 音声の取り込みの検査 (AudioImportBuildGuard)
+
+音声の取り込みに失敗したまま、無音のビルドが成功するのを防ぐ。置くだけで効き、設定は要らない。
+
+### 仕組み
+
+- WebGL 向けの AudioClip は AAC (mp4) に変換して取り込まれる。macOS のエディタでは Unity の FSBTool が `afconvert -f mp4f -d aac ...` を**絶対パスでなく名前で**呼ぶ
+- `afconvert` は `/usr/bin` にあるので、Unity を起動した環境の PATH に `/usr/bin` が無いと、変換が `FSBTool ERROR: Failed encoding audio clip '...' to AAC.` で失敗する (nix-darwin の `services.github-runners` で動かす CI ランナー等)
+- 取り込みに失敗した音声は AudioClip ではなく `DefaultAsset` になる。`BgmManager` / `SeManager` の登録はクリップを解決できず、null のままビルドに焼き込まれる。ビルドは成功し、例外も出ない
+- 実行時は `PlayBGM` / `PlaySe` がクリップの無い AudioSource を鳴らすだけなので、Web Audio へは読み込みも再生も頼まれず、音は一つも出ない
+- 失敗した取り込み結果は Library にキャッシュされる。PATH を直しただけでは取り込み直されないので、直したあとは音声を再インポートする (Library を作り直す CI なら不要)
+
+### 見分け方
+
+- Library: `Library/Artifacts` に `Failed encoding audio clip` を含む ImportLog が残る。`Library/LastBuild.buildreport` に音声ファイルが 1 件も無い
+- ビルド: `build.data` の中の `globalgamemanagers.assets` で、BGM / SE の登録 (名前の直後の PPtr) が `fileID 0 / pathID 0` になっている
+- ブラウザ: framework の `_JS_Sound_Load` / `_JS_Sound_Play` が一度も呼ばれない (`_JS_Sound_Init` とリスナー位置の更新だけが呼ばれる)
+
+### 検査
+
+- 音声の取り込み手順 (`AudioImporter`) で取り込まれたのに AudioClip になっていない `Assets/` 配下のファイルを探し、1 件でもあれば `BuildFailedException` でビルドを止める。使っていない音声でも止める (取り込めない音声が残っていること自体が直すべき状態のため)
+- 止めるのは前処理 (`IPreprocessBuildWithReport`) ではなく、その前の準備段 (`BuildPlayerProcessor.PrepareForBuild`)。前処理の 1 つが例外を投げても Unity は残りの前処理を呼び続けるため、性能テストのパッケージが `Assets/Resources` に書く一時ファイル (`PerformanceTestRun*.json`) が、走らない後処理に消されずに作業ツリーへ残る
+- EditMode テスト `AudioImportBuildGuardTest` が、プロジェクトの音声がすべて AudioClip として取り込まれていることと、壊れた wav でビルドが止まることを確かめる
+
 ## 🔧 使用方法
 
 ### Git Submoduleとして使用（推奨）
