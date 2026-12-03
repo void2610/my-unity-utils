@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using LitMotion;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -205,10 +206,14 @@ namespace Void2610.UnityTemplate
         public int PlaySeWithFadeOut(string seName, float volume = 1.0f, float seconds = 0f, float fadeOut = 0f, CancellationToken cancellationToken = default)
         {
             var handle = PlaySe(seName, volume, 1f);
-            if (handle <= 0) return handle;
+            var clipLength = GetSeLength(seName);
+            // 長さが読めないときは切る位置もフェードの始まりも決まらないので、そのまま鳴らす
+            if (handle <= 0 || clipLength <= 0f) return handle;
 
-            var plan = SePlaybackPlan.Create(GetSeLength(seName), seconds, fadeOut);
-            if (plan.EndsBySeManager) FadeOutSeAsync(handle, plan.FadeSeconds, plan.FullVolumeSeconds, cancellationToken).Forget();
+            // 鳴る長さは「フェードを除く長さ + フェード」で、クリップ全長を超える指定は全長で止める
+            var playSeconds = seconds > 0f ? Mathf.Min(seconds + Mathf.Max(0f, fadeOut), clipLength) : clipLength;
+            var fadeSeconds = Mathf.Clamp(fadeOut, 0f, playSeconds);
+            if (fadeSeconds > 0f || playSeconds < clipLength) FadeOutSeAsync(handle, fadeSeconds, playSeconds - fadeSeconds, cancellationToken).Forget();
             return handle;
         }
 
@@ -227,15 +232,12 @@ namespace Void2610.UnityTemplate
                 var source = FindSource(handle);
                 if (!source || !source.isPlaying) return;
 
-                var startVolume = source.volume;
-                var elapsed = 0f;
-                while (elapsed < fadeDuration)
+                if (fadeDuration > 0f)
                 {
-                    await UniTask.Yield(cancellationToken);
-                    // 鳴り終わった・止められた・別の SE に再利用されたチャンネルは触らない
-                    if (!IsPlaying(handle)) return;
-                    elapsed += Time.deltaTime;
-                    source.volume = Mathf.Lerp(startVolume, 0f, Mathf.Clamp01(elapsed / fadeDuration));
+                    await LMotion.Create(source.volume, 0f, fadeDuration)
+                        // 鳴り終わった・止められた・別の SE に再利用されたチャンネルは触らない
+                        .Bind(v => { if (IsPlaying(handle)) source.volume = v; })
+                        .ToUniTask(cancellationToken);
                 }
                 StopSe(handle);
             }
