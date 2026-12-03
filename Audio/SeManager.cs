@@ -193,46 +193,27 @@ namespace Void2610.UnityTemplate
         }
 
         /// <summary>
-        /// 音量・長さ・フェードアウトを指定して SE を鳴らす。ピッチは 1 に固定する (ランダムピッチでは長さが読めず待ち時間を決められないため)。
-        /// 長さ指定か <paramref name="waitUntilEnd"/> があれば、その分だけ待ってから完了する。
-        /// フェードアウトだけの指定では待たずに完了し、フェードは音の終わりに合わせて後ろで掛ける
+        /// 音量・長さ・フェードアウトを指定して SE を鳴らし、待たずに返す。長さで切る・フェードアウトは後ろで掛ける。
+        /// ピッチは 1 に固定する (ランダムピッチでは長さが変わり、切る位置とフェードの始まりが決まらないため)
         /// </summary>
         /// <param name="seName">SE名</param>
         /// <param name="volume">音量倍率</param>
         /// <param name="seconds">フェードを除いて鳴らす長さ (秒)。0 以下はクリップ全長</param>
-        /// <param name="fadeOut">フェードアウトの長さ (秒)。0 以下はフェードしない</param>
-        /// <param name="waitUntilEnd">鳴り終わり (フェードの終わり) まで待つか</param>
-        /// <param name="cancellationToken">キャンセルトークン。待ちの途中で取り消すと待ちだけをやめ、フェード中なら音を止める</param>
-        public async UniTask PlaySeAsync(string seName, float volume = 1.0f, float seconds = 0f, float fadeOut = 0f, bool waitUntilEnd = false, CancellationToken cancellationToken = default)
+        /// <param name="fadeOut">フェードアウトの長さ (秒)。seconds が無ければクリップの終わりに合わせて掛ける。0 以下はフェードしない</param>
+        /// <param name="cancellationToken">取り消すと後ろで掛けている切り・フェードをやめ、その場で音を止める</param>
+        /// <returns>この再生の再生ハンドル (失敗時は 0)</returns>
+        public int PlaySeWithFadeOut(string seName, float volume = 1.0f, float seconds = 0f, float fadeOut = 0f, CancellationToken cancellationToken = default)
         {
-            cancellationToken.ThrowIfCancellationRequested();
             var handle = PlaySe(seName, volume, 1f);
-            if (handle <= 0) return;
+            if (handle <= 0) return handle;
 
-            var length = GetSeLength(seName);
-            if (length <= 0f)
-            {
-                if (waitUntilEnd) await UniTask.WaitWhile(() => IsPlaying(handle), cancellationToken: cancellationToken);
-                return;
-            }
-
-            var plan = SePlaybackPlan.Create(length, seconds, fadeOut, waitUntilEnd);
-            if (plan.WaitsFullVolume && plan.FullVolumeSeconds > 0f) await UniTask.Delay(TimeSpan.FromSeconds(plan.FullVolumeSeconds), cancellationToken: cancellationToken);
-
-            if (plan.FadeSeconds > 0f)
-            {
-                var fade = FadeOutSeAsync(handle, plan.FadeSeconds, plan.FadeDelaySeconds, cancellationToken);
-                if (plan.WaitsFade) await fade;
-                else fade.Forget();
-            }
-            else if (plan.StopsEarly)
-            {
-                StopSe(handle);
-            }
+            var plan = SePlaybackPlan.Create(GetSeLength(seName), seconds, fadeOut);
+            if (plan.EndsBySeManager) FadeOutSeAsync(handle, plan.FadeSeconds, plan.FullVolumeSeconds, cancellationToken).Forget();
+            return handle;
         }
 
         /// <summary>
-        /// 再生ハンドルの音量を 0 まで落としてから止める。鳴り終わっていれば何もしない
+        /// 再生ハンドルの音量を 0 まで落としてから止める。鳴り終わっていれば何もしない (fadeDuration が 0 ならその場で止める)
         /// </summary>
         /// <param name="handle"><see cref="PlaySe(string, float, float, bool)"/> 等が返した再生ハンドル</param>
         /// <param name="fadeDuration">フェードアウト時間（秒）</param>
