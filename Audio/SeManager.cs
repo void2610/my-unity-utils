@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
+using DelayType = Cysharp.Threading.Tasks.DelayType;
 using UnityEngine;
 using UnityEngine.Audio;
 
