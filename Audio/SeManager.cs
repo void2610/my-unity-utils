@@ -193,6 +193,60 @@ namespace Void2610.UnityTemplate
         }
 
         /// <summary>
+        /// 音量・長さ・フェードアウトを指定して SE を鳴らし、待たずに返す。長さで切る・フェードアウトは後ろで掛ける。
+        /// ピッチは 1 に固定する (ランダムピッチでは長さが変わり、切る位置とフェードの始まりが決まらないため)
+        /// </summary>
+        /// <param name="seName">SE名</param>
+        /// <param name="volume">音量倍率</param>
+        /// <param name="seconds">フェードを除いて鳴らす長さ (秒)。0 以下はクリップ全長</param>
+        /// <param name="fadeOut">フェードアウトの長さ (秒)。seconds が無ければクリップの終わりに合わせて掛ける。0 以下はフェードしない</param>
+        /// <param name="cancellationToken">取り消すと後ろで掛けている切り・フェードをやめ、その場で音を止める</param>
+        /// <returns>この再生の再生ハンドル (失敗時は 0)</returns>
+        public int PlaySeWithFadeOut(string seName, float volume = 1.0f, float seconds = 0f, float fadeOut = 0f, CancellationToken cancellationToken = default)
+        {
+            var handle = PlaySe(seName, volume, 1f);
+            if (handle <= 0) return handle;
+
+            var plan = SePlaybackPlan.Create(GetSeLength(seName), seconds, fadeOut);
+            if (plan.EndsBySeManager) FadeOutSeAsync(handle, plan.FadeSeconds, plan.FullVolumeSeconds, cancellationToken).Forget();
+            return handle;
+        }
+
+        /// <summary>
+        /// 再生ハンドルの音量を 0 まで落としてから止める。鳴り終わっていれば何もしない (fadeDuration が 0 ならその場で止める)
+        /// </summary>
+        /// <param name="handle"><see cref="PlaySe(string, float, float, bool)"/> 等が返した再生ハンドル</param>
+        /// <param name="fadeDuration">フェードアウト時間（秒）</param>
+        /// <param name="delay">フェードを始めるまでの待ち（秒）</param>
+        /// <param name="cancellationToken">キャンセルトークン。取り消すとその場で音を止める</param>
+        public async UniTask FadeOutSeAsync(int handle, float fadeDuration, float delay = 0f, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                if (delay > 0f) await UniTask.Delay(TimeSpan.FromSeconds(delay), cancellationToken: cancellationToken);
+                var source = FindSource(handle);
+                if (!source || !source.isPlaying) return;
+
+                var startVolume = source.volume;
+                var elapsed = 0f;
+                while (elapsed < fadeDuration)
+                {
+                    await UniTask.Yield(cancellationToken);
+                    // 鳴り終わった・止められた・別の SE に再利用されたチャンネルは触らない
+                    if (!IsPlaying(handle)) return;
+                    elapsed += Time.deltaTime;
+                    source.volume = Mathf.Lerp(startVolume, 0f, Mathf.Clamp01(elapsed / fadeDuration));
+                }
+                StopSe(handle);
+            }
+            catch (OperationCanceledException)
+            {
+                StopSe(handle);
+                throw;
+            }
+        }
+
+        /// <summary>
         /// すべてのSE再生を停止
         /// </summary>
         public void StopAllSe()
@@ -287,6 +341,16 @@ namespace Void2610.UnityTemplate
                 }
             }
             catch (OperationCanceledException) { }
+        }
+
+        /// <summary>
+        /// 再生ハンドルの再生を受け持つチャンネルを返す。無ければ null
+        /// </summary>
+        private AudioSource FindSource(int handle)
+        {
+            if (handle <= 0) return null;
+            var index = Array.IndexOf(_seHandles, handle);
+            return index < 0 ? null : _seAudioSourceList[index];
         }
 
         /// <summary>
