@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using UnityEngine;
 using UnityEngine.Audio;
+using DelayType = Cysharp.Threading.Tasks.DelayType;
 
 namespace Void2610.UnityTemplate
 {
