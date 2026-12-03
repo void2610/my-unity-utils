@@ -193,6 +193,79 @@ namespace Void2610.UnityTemplate
         }
 
         /// <summary>
+        /// 音量・長さ・フェードアウトを指定して SE を鳴らす。ピッチは 1 に固定する (ランダムピッチでは長さが読めず待ち時間を決められないため)。
+        /// 長さ指定か <paramref name="waitUntilEnd"/> があれば、その分だけ待ってから完了する。
+        /// フェードアウトだけの指定では待たずに完了し、フェードは音の終わりに合わせて後ろで掛ける
+        /// </summary>
+        /// <param name="seName">SE名</param>
+        /// <param name="volume">音量倍率</param>
+        /// <param name="seconds">フェードを除いて鳴らす長さ (秒)。0 以下はクリップ全長</param>
+        /// <param name="fadeOut">フェードアウトの長さ (秒)。0 以下はフェードしない</param>
+        /// <param name="waitUntilEnd">鳴り終わり (フェードの終わり) まで待つか</param>
+        /// <param name="cancellationToken">キャンセルトークン。待ちの途中で取り消すと待ちだけをやめ、フェード中なら音を止める</param>
+        public async UniTask PlaySeAsync(string seName, float volume = 1.0f, float seconds = 0f, float fadeOut = 0f, bool waitUntilEnd = false, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var handle = PlaySe(seName, volume, 1f);
+            if (handle <= 0) return;
+
+            var length = GetSeLength(seName);
+            if (length <= 0f)
+            {
+                if (waitUntilEnd) await UniTask.WaitWhile(() => IsPlaying(handle), cancellationToken: cancellationToken);
+                return;
+            }
+
+            var plan = SePlaybackPlan.Create(length, seconds, fadeOut, waitUntilEnd);
+            if (plan.WaitsFullVolume && plan.FullVolumeSeconds > 0f) await UniTask.Delay(TimeSpan.FromSeconds(plan.FullVolumeSeconds), cancellationToken: cancellationToken);
+
+            if (plan.FadeSeconds > 0f)
+            {
+                var fade = FadeOutSeAsync(handle, plan.FadeSeconds, plan.FadeDelaySeconds, cancellationToken);
+                if (plan.WaitsFade) await fade;
+                else fade.Forget();
+            }
+            else if (plan.StopsEarly)
+            {
+                StopSe(handle);
+            }
+        }
+
+        /// <summary>
+        /// 再生ハンドルの音量を 0 まで落としてから止める。鳴り終わっていれば何もしない
+        /// </summary>
+        /// <param name="handle"><see cref="PlaySe(string, float, float, bool)"/> 等が返した再生ハンドル</param>
+        /// <param name="fadeDuration">フェードアウト時間（秒）</param>
+        /// <param name="delay">フェードを始めるまでの待ち（秒）</param>
+        /// <param name="cancellationToken">キャンセルトークン。取り消すとその場で音を止める</param>
+        public async UniTask FadeOutSeAsync(int handle, float fadeDuration, float delay = 0f, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                if (delay > 0f) await UniTask.Delay(TimeSpan.FromSeconds(delay), cancellationToken: cancellationToken);
+                var source = FindSource(handle);
+                if (!source || !source.isPlaying) return;
+
+                var startVolume = source.volume;
+                var elapsed = 0f;
+                while (elapsed < fadeDuration)
+                {
+                    await UniTask.Yield(cancellationToken);
+                    // 鳴り終わった・止められた・別の SE に再利用されたチャンネルは触らない
+                    if (!IsPlaying(handle)) return;
+                    elapsed += Time.deltaTime;
+                    source.volume = Mathf.Lerp(startVolume, 0f, Mathf.Clamp01(elapsed / fadeDuration));
+                }
+                StopSe(handle);
+            }
+            catch (OperationCanceledException)
+            {
+                StopSe(handle);
+                throw;
+            }
+        }
+
+        /// <summary>
         /// すべてのSE再生を停止
         /// </summary>
         public void StopAllSe()
@@ -287,6 +360,16 @@ namespace Void2610.UnityTemplate
                 }
             }
             catch (OperationCanceledException) { }
+        }
+
+        /// <summary>
+        /// 再生ハンドルの再生を受け持つチャンネルを返す。無ければ null
+        /// </summary>
+        private AudioSource FindSource(int handle)
+        {
+            if (handle <= 0) return null;
+            var index = Array.IndexOf(_seHandles, handle);
+            return index < 0 ? null : _seAudioSourceList[index];
         }
 
         /// <summary>
