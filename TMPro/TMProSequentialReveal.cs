@@ -40,6 +40,9 @@ namespace Void2610.UnityTemplate
         public bool IsRevealing { get; private set; }
 
         private readonly List<int> _newlineIndices = new();
+        // ApplyReveal で常に不透明にする文字数 (止まった行まで) と、まだ出さない先頭の位置 (止まる行の次から)
+        private int _settledCount;
+        private int _limitCount = int.MaxValue;
         private CancellationTokenSource _cts;
         private string _pendingMessage; // フェードアウト完了前に Complete された場合に差し替える予約テキスト
 
@@ -113,6 +116,8 @@ namespace Void2610.UnityTemplate
         {
             _cts?.Cancel();
             IsRevealing = false;
+            _settledCount = 0;
+            _limitCount = int.MaxValue;
             // フェードアウト中の打ち切りで旧テキストが残らないよう、未反映のメッセージがあれば差し替えてから全表示する
             if (_pendingMessage != null)
             {
@@ -186,6 +191,8 @@ namespace Void2610.UnityTemplate
             if (total <= 0) return;
 
             IsRevealing = true;
+            _settledCount = 0;
+            _limitCount = int.MaxValue;
             ApplyReveal(0f); // 開始時は全文字を透明に
             var span = Mathf.Max(0.01f, fadeCharSpan);
 
@@ -193,9 +200,13 @@ namespace Void2610.UnityTemplate
             var head = 0f;
             foreach (var stop in _newlineIndices)
             {
-                var target = stop + 1; // 改行文字を通過するところまで送る
-                await AnimateHead(head, target, ct);
-                head = target;
+                var lineEnd = stop + 1;
+                // 止まる間に行末の文字がフェード途中で残らないよう、次の行は出さずに行末の文字が不透明になりきるまで送る
+                _limitCount = lineEnd;
+                await AnimateHead(head, stop + span, ct);
+                _settledCount = lineEnd;
+                _limitCount = int.MaxValue;
+                head = lineEnd;
                 if (pauseAtNewline > 0f)
                 {
                     var delayType = ignoreTimeScale ? Cysharp.Threading.Tasks.DelayType.UnscaledDeltaTime : Cysharp.Threading.Tasks.DelayType.DeltaTime;
@@ -237,7 +248,8 @@ namespace Void2610.UnityTemplate
             for (var i = 0; i < info.characterCount; i++)
             {
                 if (!info.characterInfo[i].isVisible) continue;
-                tween(text, i, Mathf.Clamp01((head - i) / span));
+                var t = i < _settledCount ? 1f : i >= _limitCount ? 0f : Mathf.Clamp01((head - i) / span);
+                tween(text, i, t);
             }
             text.UpdateVertexData(TMP_VertexDataUpdateFlags.All); // 差し込み tween が座標も動かせるよう全頂点データを反映する
         }
