@@ -19,9 +19,21 @@ namespace Void2610.UnityTemplate
         [SerializeField, Tooltip("修飾キーと本体の間の「+」。使わないなら空")] private GameObject plusSignObject;
 
         private static event Action RefreshRequested;
+        private static IKeyGuideIconProvider _defaultIconProvider;
 
-        /// <summary>iconTable を持たない KeyGuideIcon がアイコンを引く先。ゲームの起動時に設定する</summary>
-        public static IKeyGuideIconProvider DefaultIconProvider { get; set; }
+        /// <summary>
+        /// iconTable を持たない KeyGuideIcon がアイコンを引く先。ゲームの起動時に設定する。
+        /// 設定すると表示中のものも引き直すので、シーンの KeyGuideIcon より後に設定してよい
+        /// </summary>
+        public static IKeyGuideIconProvider DefaultIconProvider
+        {
+            get => _defaultIconProvider;
+            set
+            {
+                _defaultIconProvider = value;
+                RefreshAll();
+            }
+        }
 
         /// <summary>キー割り当ての変更後などに、表示中のすべての KeyGuideIcon を引き直す</summary>
         public static void RefreshAll() => RefreshRequested?.Invoke();
