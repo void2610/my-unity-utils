@@ -66,8 +66,20 @@ Unityゲーム開発で頻繁に使用するユーティリティスクリプト
 - **TweetService.cs** - Twitter投稿サービス
 - **VersionText.cs** - バージョン情報表示
 
+### KeyGuide/ (6ファイル)
+
+キー・ボタンの操作ガイドに出す入力アイコンを、割り当てと最後に触った入力 (`LastInputDevice`) から引く。アイコンの絵柄はゲームごとに用意する。
+
+- **KeyGuideResolver.cs** - InputAction の割り当てからアイコンのキー (`keyboard/tab`, `gamepad/buttonsouth`, `mouse/leftbutton`) を求める。割り当ての変更・バインディングマスク・修飾キー付きの割り当て・`*/{Cancel}` などに対応し、XInput / DualShock は `gamepad/` にまとめる
+- **KeyGuideKeys.cs** - 求めたキーの組 (本体と修飾キー)
+- **KeyGuideIcon.cs** - InputActionReference のアイコンを uGUI の Image に出すコンポーネント。入力の切り替えで自動で引き直し、`KeyGuideIcon.RefreshAll()` で割り当て変更後に引き直す
+- **IKeyGuideIconProvider.cs** - キーからアイコンを渡す口。`KeyGuideIcon.DefaultIconProvider` に起動時に設定するか、コンポーネントに表を持たせる
+- **KeyGuideIconTable.cs** - キーとアイコンの対応表 (ScriptableObject)。同じフォルダのスプライトを相対パスのキーでエディタが自動登録する
+- **AddressablesKeyGuideIconProvider.cs** - キーから組み立てたアドレスで Addressables から読み込む (`ADDRESSABLES` 定義時のみ)
+
 ### Editor/
 
+- **KeyGuideIconTableRegisterer.cs** - KeyGuideIconTable へ同じフォルダの入力アイコンを自動登録する
 - **AudioImportBuildGuard.cs** - 音声が AudioClip として取り込めていないときにビルドを止める (下の「音声の取り込みの検査」)
 
 ## 🔊 音声の取り込みの検査 (AudioImportBuildGuard)
