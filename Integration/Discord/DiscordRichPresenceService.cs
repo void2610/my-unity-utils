@@ -22,13 +22,15 @@ namespace Void2610.UnityTemplate.Discord
 
         public void SetDetails(string details)
         {
-            _activity.SetDetails(details);
+            // Discord SDK は 2 文字未満の文字列を拒否するため、未設定は null として渡す
+            _activity.SetDetails(string.IsNullOrEmpty(details) ? null : details);
             UpdateRichPresence();
         }
 
         public void SetState(string state)
         {
-            _activity.SetState(state);
+            // Discord SDK は 2 文字未満の文字列を拒否するため、未設定は null として渡す
+            _activity.SetState(string.IsNullOrEmpty(state) ? null : state);
             UpdateRichPresence();
         }
 
@@ -53,7 +55,11 @@ namespace Void2610.UnityTemplate.Discord
             _client.UpdateRichPresence(_activity, result =>
             {
                 if (!result.Successful())
-                    Debug.LogError($"Failed to update rich presence - {result.Error()}");
+                {
+                    var detail = string.IsNullOrEmpty(result.Error()) ? result.Type().ToString() : result.Error();
+                    // Discord クライアント未起動環境でも失敗するため Error ではなく Warning に留める
+                    Debug.LogWarning($"Failed to update rich presence - {detail}");
+                }
             });
         }
     }
