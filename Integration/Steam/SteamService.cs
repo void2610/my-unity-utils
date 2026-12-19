@@ -124,7 +124,8 @@ namespace Void2610.UnityTemplate.Steam
             _initialized = SteamAPI.Init();
             if (!_initialized)
             {
-                Debug.LogError("[Steamworks.NET] SteamAPI_Init() failed. Refer to Valve's documentation or the comment above this line for more information.");
+                // Steam クライアント未起動環境 (開発中 / CI 等) でも起きるため Error ではなく Warning に留める
+                Debug.LogWarning("[Steamworks.NET] SteamAPI_Init() failed. Refer to Valve's documentation or the comment above this line for more information.");
                 return;
             }
 
