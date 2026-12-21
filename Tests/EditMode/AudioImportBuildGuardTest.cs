@@ -41,7 +41,8 @@ namespace Void2610.UnityTemplate.Tests
         {
             AssetDatabase.CreateFolder("Assets", Path.GetFileName(TEMP_FOLDER));
             File.WriteAllBytes(BROKEN_AUDIO, new byte[4096]);
-            LogAssert.Expect(LogType.Error, new Regex($"^Errors during import of AudioClip {Regex.Escape(BROKEN_AUDIO)}"));
+            // 取り込み失敗の文言はエディタの表示言語で変わるので、取り込んだファイルのパスで見分ける
+            LogAssert.Expect(LogType.Error, new Regex(Regex.Escape(BROKEN_AUDIO)));
             AssetDatabase.ImportAsset(BROKEN_AUDIO, ImportAssetOptions.ForceSynchronousImport);
         }
     }
