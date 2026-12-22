@@ -62,9 +62,12 @@ namespace Void2610.UnityTemplate
                 PlayerPrefs.SetString(key, data);
                 PlayerPrefs.Save();
 #else
-                // その他の環境ではファイルに保存
+                // 書いている途中で落ちても前の内容が残るよう、別のファイルに書き終えてから置き換える
                 var filePath = GetFilePath(key);
-                File.WriteAllText(filePath, data);
+                var temporaryPath = filePath + ".tmp";
+                File.WriteAllText(temporaryPath, data);
+                if (File.Exists(filePath)) File.Replace(temporaryPath, filePath, null);
+                else File.Move(temporaryPath, filePath);
 #endif
                 return true;
             }
