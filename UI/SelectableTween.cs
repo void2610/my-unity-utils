@@ -111,6 +111,13 @@ namespace Void2610.UnityTemplate
             _defaultScale = transform.localScale.x;
         }
 
+        // 選ばれたまま非表示になると OnDeselect が届かないので、次に出たときに拡大したまま残らないようにする
+        private void OnDisable()
+        {
+            CancelAllMotions();
+            transform.localScale = Vector3.one * _defaultScale;
+        }
+
         private void OnDestroy()
         {
             CancelAllMotions();
