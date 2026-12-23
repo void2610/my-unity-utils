@@ -1,5 +1,4 @@
 using Cysharp.Threading.Tasks;
-using JetBrains.Annotations;
 using LitMotion;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -12,12 +11,11 @@ namespace Void2610.UnityTemplate
     ///
     /// 既定では <see cref="Camera.main"/> の transform を揺らすため、 シーンに本コンポーネントを
     /// 事前配置する必要はない (Singleton が自動生成し、 都度 Camera.main を解決する)。
-    /// 特定カメラを揺らしたい場合は <see cref="TargetCamera"/> に明示セットするか、
-    /// Inspector の <c>targetCamera</c> に割り当てる。
+    /// 特定カメラを揺らしたい場合は <see cref="TargetCamera"/> に明示セットする。
     /// </summary>
     public class CameraShake : SingletonMonoBehaviour<CameraShake>
     {
-        [SerializeField, CanBeNull] private Camera targetCamera;
+        private Camera _targetCamera;
         protected MotionHandle ShakeHandle;
 
         /// <summary>揺らす対象のカメラ。 未設定なら <see cref="Camera.main"/> を都度解決する。</summary>
@@ -25,10 +23,10 @@ namespace Void2610.UnityTemplate
         {
             get
             {
-                if (targetCamera == null) targetCamera = Camera.main;
-                return targetCamera;
+                if (_targetCamera == null) _targetCamera = Camera.main;
+                return _targetCamera;
             }
-            set => targetCamera = value;
+            set => _targetCamera = value;
         }
 
         /// <summary>
