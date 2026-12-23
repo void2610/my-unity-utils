@@ -46,6 +46,30 @@ namespace Void2610.UnityTemplate.Tests
             Assert.That(ignored.anchoredPosition, Is.EqualTo(new Vector2(7f, 9f)));
         }
 
+        [Test]
+        public void 出番まで隠してある子は見せるときに入力も受ける()
+        {
+            var group = CreateChild("Hidden").gameObject.AddComponent<CanvasGroup>();
+            group.Hide();
+
+            _group.Cancel();
+
+            Assert.That(group.alpha, Is.EqualTo(1f));
+            Assert.That(group.interactable, Is.True);
+            Assert.That(group.blocksRaycasts, Is.True);
+        }
+
+        [Test]
+        public void 見えている子の入力の可否は変えない()
+        {
+            var group = CreateChild("Shown").gameObject.AddComponent<CanvasGroup>();
+            group.interactable = false;
+
+            _group.Cancel();
+
+            Assert.That(group.interactable, Is.False);
+        }
+
         private RectTransform CreateChild(string name)
         {
             var child = new GameObject(name, typeof(RectTransform));

@@ -111,7 +111,10 @@ namespace Void2610.UnityTemplate
                 foreach (var child in children)
                 {
                     var canvasGroup = child.GetComponent<CanvasGroup>();
-                    if (canvasGroup) canvasGroup.alpha = 1f;
+                    if (!canvasGroup) continue;
+
+                    AcceptInputIfHidden(canvasGroup);
+                    canvasGroup.alpha = 1f;
                 }
             }
         }
@@ -160,9 +163,19 @@ namespace Void2610.UnityTemplate
             foreach (var child in children)
             {
                 var canvasGroup = enableFade ? child.gameObject.GetOrAddComponent<CanvasGroup>() : null;
+                if (canvasGroup) AcceptInputIfHidden(canvasGroup);
                 targets.Add((child, canvasGroup));
             }
             return targets;
+        }
+
+        // 出番まで隠してある子 (透明で入力も切ってある) は、見せるのに合わせて入力も受ける。見えている子の入力の可否には触らない
+        private static void AcceptInputIfHidden(CanvasGroup canvasGroup)
+        {
+            if (canvasGroup.alpha > 0f) return;
+
+            canvasGroup.interactable = true;
+            canvasGroup.blocksRaycasts = true;
         }
 
         private void RestoreCachedPositions(List<RectTransform> children)
