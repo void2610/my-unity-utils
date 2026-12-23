@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -25,7 +26,7 @@ namespace Void2610.UnityTemplate
     /// </summary>
     public class CurrentSelectedGameObjectChecker : MonoBehaviour
     {
-        [SerializeField] private GameObject targetObject;
+        [SerializeField, CanBeNull] private GameObject targetObject;
 
         private void Update()
         {

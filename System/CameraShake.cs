@@ -1,4 +1,5 @@
 using Cysharp.Threading.Tasks;
+using JetBrains.Annotations;
 using LitMotion;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -16,7 +17,7 @@ namespace Void2610.UnityTemplate
     /// </summary>
     public class CameraShake : SingletonMonoBehaviour<CameraShake>
     {
-        [SerializeField] private Camera targetCamera;
+        [SerializeField, CanBeNull] private Camera targetCamera;
         protected MotionHandle ShakeHandle;
 
         /// <summary>揺らす対象のカメラ。 未設定なら <see cref="Camera.main"/> を都度解決する。</summary>

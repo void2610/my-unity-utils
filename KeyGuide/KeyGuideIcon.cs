@@ -1,4 +1,5 @@
 using System;
+using JetBrains.Annotations;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -13,10 +14,10 @@ namespace Void2610.UnityTemplate
     public class KeyGuideIcon : MonoBehaviour
     {
         [SerializeField] private InputActionReference inputActionReference;
-        [SerializeField] private KeyGuideIconTable iconTable;
+        [SerializeField, CanBeNull] private KeyGuideIconTable iconTable;
         [SerializeField] private Image mainIconImage;
-        [SerializeField, Tooltip("修飾キー用。使わないなら空")] private Image modifierIconImage;
-        [SerializeField, Tooltip("修飾キーと本体の間の「+」。使わないなら空")] private GameObject plusSignObject;
+        [SerializeField, CanBeNull, Tooltip("修飾キー用。使わないなら空")] private Image modifierIconImage;
+        [SerializeField, CanBeNull, Tooltip("修飾キーと本体の間の「+」。使わないなら空")] private GameObject plusSignObject;
 
         private static event Action RefreshRequested;
         private static IKeyGuideIconProvider _defaultIconProvider;
