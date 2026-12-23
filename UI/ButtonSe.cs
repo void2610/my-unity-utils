@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -14,9 +15,9 @@ namespace Void2610.UnityTemplate
     public class ButtonSe : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, ISelectHandler, ISubmitHandler
     {
         [Header("効果音設定")]
-        [SerializeField] private AudioClip hoverSe;
+        [SerializeField, CanBeNull] private AudioClip hoverSe;
         [SerializeField] private float hoverVolume = 1.0f;
-        [SerializeField] private AudioClip clickSe;
+        [SerializeField, CanBeNull] private AudioClip clickSe;
         [SerializeField] private float clickVolume = 1.0f;
 
         [Header("ピッチランダム化")]

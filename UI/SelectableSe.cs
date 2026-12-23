@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Random = UnityEngine.Random;
@@ -12,9 +13,9 @@ namespace Void2610.UnityTemplate
     public class SelectableSe : MonoBehaviour, ISelectHandler, ISubmitHandler
     {
         [Header("効果音設定")]
-        [SerializeField] private AudioClip selectSe;
+        [SerializeField, CanBeNull] private AudioClip selectSe;
         [SerializeField] private float selectVolume = 1.0f;
-        [SerializeField] private AudioClip submitSe;
+        [SerializeField, CanBeNull] private AudioClip submitSe;
         [SerializeField] private float submitVolume = 1.0f;
 
         [Header("ピッチランダム化")]
