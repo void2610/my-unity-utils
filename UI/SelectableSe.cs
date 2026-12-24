@@ -10,7 +10,7 @@ namespace Void2610.UnityTemplate
     /// <summary>
     /// Selectableに効果音を自動追加するコンポーネント
     /// EventSystemの選択・決定イベントに応じて効果音を再生。
-    /// パッドで選ばせない (Navigation が None の) 部品には選択も決定も届かないので、マウスで指したときと押したときに鳴らす
+    /// パッドで選ばせない (Navigation が None の) ボタンには選択も決定も届かないので、マウスで指したときと押したときに鳴らす
     /// </summary>
     public class SelectableSe : MonoBehaviour, ISelectHandler, ISubmitHandler, IPointerEnterHandler
     {
@@ -34,7 +34,7 @@ namespace Void2610.UnityTemplate
 
         private float _lastSelectTime;
 
-        private bool IsMouseOnly => TryGetComponent<Selectable>(out var selectable) && selectable.IsMouseOnly();
+        private bool IsMouseOnly => TryGetComponent<Button>(out var button) && button.IsMouseOnly();
 
         /// <summary>
         /// 選択音を手動で再生
@@ -95,7 +95,7 @@ namespace Void2610.UnityTemplate
             PlaySound(submitSe, submitVolume, randomizePitch && !isOnlyRandomizeOnSelect);
         }
 
-        // 選ばせない部品にも決定が届くことはあるが、そのときも押したことになるので、こちらだけで鳴らす
+        // 選ばせないボタンにも決定が届くことはあるが、そのときも押したことになるので、こちらだけで鳴らす
         private void PlayClickSound()
         {
             if (IsMouseOnly) PlaySubmitSound();
@@ -127,7 +127,7 @@ namespace Void2610.UnityTemplate
         /// </summary>
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (IsMouseOnly && GetComponent<Selectable>().IsInteractable()) PlaySelectSound();
+            if (IsMouseOnly && GetComponent<Button>().IsInteractable()) PlaySelectSound();
         }
 
         /// <summary>

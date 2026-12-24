@@ -49,7 +49,7 @@ namespace Void2610.UnityTemplate.Tests
         [UnityTest]
         public IEnumerator パッドで選ばせない部品は_マウスで指している間だけ大きくなる()
         {
-            AddButton(Navigation.Mode.None);
+            Add<Button>(Navigation.Mode.None);
 
             _tween.OnPointerEnter(null);
             yield return null;
@@ -63,7 +63,7 @@ namespace Void2610.UnityTemplate.Tests
         [UnityTest]
         public IEnumerator パッドで選べる部品は_マウスで指しただけでは変わらない()
         {
-            AddButton(Navigation.Mode.Automatic);
+            Add<Button>(Navigation.Mode.Automatic);
 
             _tween.OnPointerEnter(null);
             yield return null;
@@ -71,9 +71,23 @@ namespace Void2610.UnityTemplate.Tests
             Assert.That(_gameObject.transform.localScale, Is.EqualTo(Vector3.one));
         }
 
-        private void AddButton(Navigation.Mode mode)
+        [UnityTest]
+        public IEnumerator 押せない部品は_選ばれている間にマウスを外しても大きいまま()
         {
-            _gameObject.AddComponent<Button>().navigation = new Navigation { mode = mode };
+            // コードから選ぶだけの部品も、方向入力の行き先にしないために Navigation を None にすることがある
+            Add<Selectable>(Navigation.Mode.None);
+            _tween.OnSelect(null);
+            yield return null;
+
+            _tween.OnPointerExit(null);
+            yield return null;
+
+            Assert.That(_gameObject.transform.localScale.x, Is.EqualTo(1.1f).Within(0.001f));
+        }
+
+        private void Add<T>(Navigation.Mode mode) where T : Selectable
+        {
+            _gameObject.AddComponent<T>().navigation = new Navigation { mode = mode };
             // 待たずに終わりの大きさを見られるよう、尺を 0 にする
             var serialized = new SerializedObject(_tween);
             serialized.FindProperty("duration").floatValue = 0f;

@@ -9,7 +9,7 @@ namespace Void2610.UnityTemplate
     /// <summary>
     /// LitMotionを使用した選択状態アニメーション
     /// EventSystemの選択状態に応じたスケールアニメーションを提供。
-    /// パッドで選ばせない (Navigation が None の) 部品には選択が届かないので、マウスで指している間だけ大きくする
+    /// パッドで選ばせない (Navigation が None の) ボタンには選択が届かないので、マウスで指している間だけ大きくする
     /// </summary>
     public class SelectableTween : MonoBehaviour, ISelectHandler, IDeselectHandler, IPointerEnterHandler, IPointerExitHandler
     {
@@ -109,7 +109,7 @@ namespace Void2610.UnityTemplate
         /// </summary>
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (TryGetComponent<Selectable>(out var selectable) && selectable.IsMouseOnly() && selectable.IsInteractable()) ScaleUp();
+            if (TryGetComponent<Button>(out var button) && button.IsMouseOnly() && button.IsInteractable()) ScaleUp();
         }
 
         /// <summary>
@@ -117,7 +117,7 @@ namespace Void2610.UnityTemplate
         /// </summary>
         public void OnPointerExit(PointerEventData eventData)
         {
-            if (TryGetComponent<Selectable>(out var selectable) && selectable.IsMouseOnly()) ResetScale();
+            if (TryGetComponent<Button>(out var button) && button.IsMouseOnly()) ResetScale();
         }
 
         private void ScaleUp()

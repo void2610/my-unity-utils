@@ -9,9 +9,9 @@ namespace Void2610.UnityTemplate
     public static class UINavigationExtensions
     {
         /// <summary>
-        /// パッドで選ばせない部品か。Navigation が None なら、方向入力でもクリックでも選択されない
+        /// マウスで押すためだけのボタンか。Navigation が None なら、方向入力でもクリックでも選択されない
         /// </summary>
-        public static bool IsMouseOnly(this Selectable selectable) => selectable.navigation.mode == Navigation.Mode.None;
+        public static bool IsMouseOnly(this Button button) => button.navigation.mode == Navigation.Mode.None;
 
         /// <summary>
         /// UI Selectableのリストにナビゲーションを設定
