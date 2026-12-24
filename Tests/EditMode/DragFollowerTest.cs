@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
@@ -91,6 +92,54 @@ namespace Void2610.UnityTemplate.Tests
             _follower.SnapHome();
 
             Assert.That(AnchoredPosition, Is.EqualTo(HOME_POSITION));
+        }
+
+        [Test]
+        public void 掴んだ点を保つ設定では掴んだ場所がポインタに付いたまま動く()
+        {
+            _follower.SnapHome();
+            SetOption("keepGrabPoint");
+            var grabbedAt = new Vector2(5f, -3f);
+
+            _follower.PickUp(new PointerEventData(null) { pressPosition = HOME_POSITION + grabbedAt, position = RELEASE_POSITION });
+
+            Assert.That(AnchoredPosition, Is.EqualTo(RELEASE_POSITION - grabbedAt));
+        }
+
+        [Test]
+        public void ルートCanvasへ持ち上げた要素は離すと元の親に戻り後片付けで並び順も戻る()
+        {
+            _follower.SnapHome();
+            var canvas = new GameObject("Canvas", typeof(Canvas));
+            try
+            {
+                _parent.transform.SetParent(canvas.transform, false);
+                new GameObject("Front", typeof(RectTransform)).transform.SetParent(_parent.transform, false);
+                SetOption("liftToRootCanvas");
+
+                _follower.Lift();
+                Assert.That(_follower.transform.parent, Is.EqualTo(canvas.transform));
+
+                _follower.Place(SLOT_POSITION);
+                Assert.That(_follower.transform.parent, Is.EqualTo(_parent.transform));
+                Assert.That(_follower.transform.position, Is.EqualTo(SLOT_POSITION));
+
+                _follower.SnapHome();
+                Assert.That(_follower.transform.GetSiblingIndex(), Is.EqualTo(0));
+                Assert.That(AnchoredPosition, Is.EqualTo(HOME_POSITION));
+            }
+            finally
+            {
+                _parent.transform.SetParent(null, false);
+                Object.DestroyImmediate(canvas);
+            }
+        }
+
+        private void SetOption(string property)
+        {
+            var serialized = new SerializedObject(_follower);
+            serialized.FindProperty(property).boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private Vector2 AnchoredPosition => ((RectTransform)_follower.transform).anchoredPosition;

@@ -18,8 +18,10 @@ namespace Void2610.UnityTemplate
         [SerializeField] private float holdScaleDuration; // 0 なら掴んだ瞬間にその大きさにする
         [SerializeField] private Ease holdScaleEase = Ease.OutQuad;
         [SerializeField, Range(0f, 1f)] private float holdAlpha = 1f; // 置き場所に戻るまで続く
-        // 親の外まで運ぶ要素は、ルート Canvas 直下へ移して他の UI より手前に描く
+        // 親の外まで運ぶ要素は、掴んでいる間だけルート Canvas 直下へ移して他の UI より手前に描く
         [SerializeField] private bool liftToRootCanvas;
+        // 掴んだ点をポインタに付けたまま運ぶ。外すと、要素の中心をポインタに合わせる
+        [SerializeField] private bool keepGrabPoint;
 
         [Header("置き損ねたときの戻り")]
         [SerializeField] private float returnDuration = 0.25f;
@@ -37,6 +39,8 @@ namespace Void2610.UnityTemplate
         private Vector3 _homePosition;
         private Vector3 _homeScale;
         private float _homeAlpha;
+        // 掴んだ点から要素の位置までのずれ
+        private Vector2 _grabOffset;
         // 掴んでからホームへ戻りきるまでの間か
         private bool _away;
         // 掴んだときの大きさの変化と離したときの戻りは同時に走らないため、1 本のハンドルで持つ
@@ -46,6 +50,7 @@ namespace Void2610.UnityTemplate
         public void PickUp(PointerEventData eventData)
         {
             Lift();
+            _grabOffset = keepGrabPoint && TryGetLocalPoint(eventData, eventData.pressPosition, out var pressed) ? (Vector2)_rect.localPosition - pressed : Vector2.zero;
             Follow(eventData);
         }
 
@@ -83,10 +88,7 @@ namespace Void2610.UnityTemplate
         public void Follow(PointerEventData eventData)
         {
             if (!IsHeld) return;
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform.parent, eventData.position, eventData.pressEventCamera, out var local))
-            {
-                _rect.localPosition = local;
-            }
+            if (TryGetLocalPoint(eventData, eventData.position, out var local)) _rect.localPosition = local + _grabOffset;
         }
 
         /// <summary>受け取り先に収めたとき。持ち上げをやめて掴む前の見た目に戻し、受け取り先の位置 (ワールド座標) に置く。後片付けで <see cref="SnapHome"/> を呼ぶまでホームへは戻さない</summary>
@@ -95,6 +97,7 @@ namespace Void2610.UnityTemplate
             if (!IsHeld) return;
             IsHeld = false;
             _motion.TryCancel();
+            LeaveRootCanvas();
             transform.position = worldPosition;
             transform.localScale = _homeScale;
             _group.alpha = _homeAlpha;
@@ -133,6 +136,7 @@ namespace Void2610.UnityTemplate
             if (!IsHeld) return;
             IsHeld = false;
             _motion.TryCancel();
+            LeaveRootCanvas();
             transform.localScale = _homeScale;
         }
 
@@ -144,6 +148,14 @@ namespace Void2610.UnityTemplate
             _away = false;
             // ホームへ置いた後に呼び出し側の演出で動かされることもあるため、離れているかに関わらず置き直す
             if (_homeParent != null) PlaceHome();
+        }
+
+        private bool TryGetLocalPoint(PointerEventData eventData, Vector2 screenPosition, out Vector2 local) => RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform.parent, screenPosition, eventData.pressEventCamera, out local);
+
+        // 見えている位置のまま元の親へ戻す。離した後もルート Canvas に残すと、親の画面を隠したり上に別の画面を重ねたりしても、要素だけが手前に残る
+        private void LeaveRootCanvas()
+        {
+            if (liftToRootCanvas) transform.SetParent(_homeParent, true);
         }
 
         private void RememberHome()
@@ -166,11 +178,8 @@ namespace Void2610.UnityTemplate
 
         private void PlaceHome()
         {
-            if (transform.parent != _homeParent)
-            {
-                transform.SetParent(_homeParent, false);
-                transform.SetSiblingIndex(_homeSiblingIndex);
-            }
+            if (transform.parent != _homeParent) transform.SetParent(_homeParent, false);
+            transform.SetSiblingIndex(_homeSiblingIndex);
             _rect.anchoredPosition = _homeAnchoredPosition;
             transform.localScale = _homeScale;
             _group.alpha = _homeAlpha;
