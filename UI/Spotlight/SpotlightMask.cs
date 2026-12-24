@@ -1,23 +1,25 @@
 using System;
+using System.Linq;
 using LitMotion;
-using LitMotion.Extensions;
+using LitMotion.Adapters;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Void2610.UnityTemplate
 {
     /// <summary>
-    /// 全面の暗幕に、境界のぼけた穴を開けて見せたい場所を照らす (チュートリアルのクリック位置の誘導など)。
-    /// 暗幕の Image に付け、SpotlightMask シェーダのマテリアルを当てる。穴の中のクリックは暗幕を素通りして下へ届く。
-    /// hole の RectTransform の矩形がそのまま明るく抜け、その外側 edgeWidth の帯で暗幕へなだらかに戻る。回転・拡縮もそのまま反映する。
+    /// 全面の暗幕に、境界のぼけた穴を開けて見せたい場所を照らす (チュートリアルのクリック位置の誘導など)。穴は同時にいくつも開けられる。
+    /// 暗幕の Image に付け、SpotlightMask シェーダのマテリアルを当てる。穴の中のクリックは、クリックを通す穴なら暗幕を素通りして下へ届く。
+    /// 指定した矩形がそのまま明るく抜け、その外側のぼかしの帯で暗幕へなだらかに戻る。
     /// 暗幕の出し入れと穴の開閉はフェードし、開いている穴は次の場所へ滑らせて動かす
     /// </summary>
     [RequireComponent(typeof(Image))]
     public sealed class SpotlightMask : MonoBehaviour, ICanvasRaycastFilter
     {
-        [Tooltip("穴の位置と大きさを決める RectTransform。暗幕の子にしない (暗幕と一緒に消さない) こと")]
-        [SerializeField] private RectTransform hole;
-        [Tooltip("穴の外側に付くぼかしの幅 (穴のローカル座標)。この距離で暗幕の濃さに戻る")]
+        /// <summary>同時に開けられる穴の数 (シェーダの配列の長さと同じ)</summary>
+        public const int MAX_HOLES = 8;
+
+        [Tooltip("穴の外側に付くぼかしの幅 (暗幕のローカル座標)。この距離で暗幕の濃さに戻る。穴ごとに指定があればそちらを使う")]
         [SerializeField] private float edgeWidth = 65f;
         [Tooltip("暗幕の出し入れと穴の開閉のフェードの秒数")]
         [SerializeField] private float fadeDuration = 0.25f;
@@ -27,37 +29,29 @@ namespace Void2610.UnityTemplate
 
         // 誘導は一時停止中 (timeScale=0) のメニューの上にも出すので、実時間で動かす
         private static readonly IMotionScheduler SCHEDULER = MotionScheduler.UpdateIgnoreTimeScale;
-        private static readonly int WORLD_TO_HOLE = Shader.PropertyToID("_WorldToHole");
-        private static readonly int HOLE_RECT = Shader.PropertyToID("_HoleRect");
-        private static readonly int HOLE_EDGE = Shader.PropertyToID("_HoleEdge");
-        private static readonly int HOLE_ALPHA = Shader.PropertyToID("_HoleAlpha");
         private static readonly int CURTAIN_ALPHA = Shader.PropertyToID("_CurtainAlpha");
+        private static readonly int HOLE_COUNT = Shader.PropertyToID("_HoleCount");
+        private static readonly int HOLES = Shader.PropertyToID("_Holes");
+        private static readonly int WORLD_TO_HOLE = Shader.PropertyToID("_WorldToHole");
 
+        /// <summary>穴が開いているか (閉じているときは全面を暗くし、クリックも全面で受け止める)</summary>
+        public bool IsHoleOpen => _holes.Any(hole => hole.IsOpen);
+
+        private readonly Hole[] _holes = Enumerable.Range(0, MAX_HOLES).Select(_ => new Hole()).ToArray();
+        private readonly Vector4[] _holeValues = new Vector4[MAX_HOLES];
+        private readonly Matrix4x4[] _worldToHoles = new Matrix4x4[MAX_HOLES];
         private Image _image;
         private Material _material;
         private float _curtainAlpha;
-        private float _holeAlpha;
-        private bool _isHoleOpen;
-        // 穴の行き先。滑らせている間もクリックは行き先で通し、動き終わるまで目標を押せないことが無いようにする
-        private bool _hasGoal;
-        private Vector2 _goalPosition;
-        private Quaternion _goalRotation;
-        private Vector2 _goalSize;
         private MotionHandle _curtainHandle;
-        private MotionHandle _holeAlphaHandle;
-        private MotionHandle _positionHandle;
-        private MotionHandle _rotationHandle;
-        private MotionHandle _sizeHandle;
-
-        /// <summary>穴が開いているか (閉じているときは全面を暗くし、クリックも全面で受け止める)</summary>
-        public bool IsHoleOpen => _isHoleOpen;
 
         /// <summary>暗幕を有効にしてフェードインする</summary>
         public void Show()
         {
             gameObject.SetActive(true);
             _curtainHandle.TryCancel();
-            _curtainHandle = Fade(_curtainAlpha, 1f, v => _curtainAlpha = v);
+            if (isActiveAndEnabled) _curtainHandle = Animate(_curtainAlpha, 1f, fadeDuration).Bind(v => _curtainAlpha = v).AddTo(this);
+            else _curtainAlpha = 1f;
         }
 
         /// <summary>暗幕をフェードアウトし、消え切ったら無効にする</summary>
@@ -70,112 +64,84 @@ namespace Void2610.UnityTemplate
                 gameObject.SetActive(false);
                 return;
             }
-            _curtainHandle = LMotion.Create(_curtainAlpha, 0f, fadeDuration).WithEase(ease).WithScheduler(SCHEDULER)
+            _curtainHandle = Animate(_curtainAlpha, 0f, fadeDuration)
                 .WithOnComplete(() => gameObject.SetActive(false))
                 .Bind(v => _curtainAlpha = v).AddTo(this);
         }
 
-        public void OpenHole()
-        {
-            _isHoleOpen = true;
-            _holeAlphaHandle.TryCancel();
-            _holeAlphaHandle = Fade(_holeAlpha, 1f, v => _holeAlpha = v);
-        }
-
-        public void CloseHole()
-        {
-            _isHoleOpen = false;
-            CancelMove();
-            _holeAlphaHandle.TryCancel();
-            _holeAlphaHandle = Fade(_holeAlpha, 0f, v => _holeAlpha = v);
-        }
-
-        /// <summary>目標とその子をまとめて囲む穴を、目標と同じ向きで padding だけ広げて開ける。目標が動いている間は呼ばない (呼んだ時点の位置に開く)</summary>
-        public void FitHole(RectTransform target, float padding)
-        {
-            var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(target);
-            FitHole(target, new Rect(bounds.min, bounds.size), padding);
-        }
-
         /// <summary>
-        /// space のローカル座標で表した矩形 (テキストの一部の語の範囲など) を囲む穴を、space と同じ向きで padding だけ広げて開ける。
-        /// space が動いている間は呼ばない (呼んだ時点の位置に開く)
+        /// 渡した場所だけを照らす。開いている穴は渡した順に次の場所へ滑らせ、足りない分はその場でフェードインし、余った穴は閉じる。
+        /// 照らす場所が動いている間は呼ばない (呼んだ時点の位置に開く)
         /// </summary>
-        public void FitHole(RectTransform space, Rect localRect, float padding)
+        public void OpenHoles(params SpotlightHole[] holes)
         {
-            var parent = (RectTransform)hole.parent;
-            var position = parent.InverseTransformPoint(space.TransformPoint(localRect.center));
-            // 傾いた目標を軸に沿った矩形で囲むと角が欠けるので、目標と同じ向きに回す
-            var rotation = Quaternion.Inverse(parent.rotation) * space.rotation;
-            var scale = space.lossyScale.x / parent.lossyScale.x;
-            SetHole(position, rotation, localRect.size * scale + Vector2.one * padding);
+            if (holes.Length > MAX_HOLES) throw new ArgumentException($"同時に開けられる穴は {MAX_HOLES} 個までです ({holes.Length} 個)", nameof(holes));
+            for (var i = 0; i < MAX_HOLES; i++)
+            {
+                if (i < holes.Length) Open(_holes[i], ShapeOf(holes[i]), holes[i].PassesClicks);
+                else Close(_holes[i]);
+            }
         }
 
-        /// <summary>穴を anchoredPosition / sizeDelta の位置・大きさへ動かして開ける。回転は戻す</summary>
-        public void MoveHole(Vector2 anchoredPosition, Vector2 size)
+        public void CloseHoles()
         {
-            // アンカーは変えないので、localPosition と anchoredPosition の差は一定
-            var position = hole.localPosition + (Vector3)(anchoredPosition - hole.anchoredPosition);
-            SetHole(position, Quaternion.identity, size);
+            foreach (var hole in _holes) Close(hole);
         }
 
-        // 穴の中だけクリックを下へ通す
+        // クリックを通す穴の中だけ、クリックを下へ通す
         public bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
         {
-            if (!_isHoleOpen) return true;
-            if (!_hasGoal)
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, screenPoint, eventCamera, out var point)) return true;
+            foreach (var hole in _holes)
             {
-                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(hole, screenPoint, eventCamera, out var current)) return true;
-                return !hole.rect.Contains(current);
+                // 滑らせている間も行き先で通し、動き終わるまで目標を押せないことが無いようにする
+                if (hole.IsOpen && hole.PassesClicks && hole.Goal.Contains(point)) return false;
             }
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)hole.parent, screenPoint, eventCamera, out var point)) return true;
-            Vector2 local = Quaternion.Inverse(_goalRotation) * (point - _goalPosition);
-            local = new Vector2(local.x / hole.localScale.x, local.y / hole.localScale.y);
-            return !new Rect(-Vector2.Scale(hole.pivot, _goalSize), _goalSize).Contains(local);
+            return true;
+        }
+
+        private HoleShape ShapeOf(SpotlightHole hole)
+        {
+            var position = transform.InverseTransformPoint(hole.Space.TransformPoint(hole.Rect.center));
+            // 傾いた目標を軸に沿った矩形で囲むと角が欠けるので、目標と同じ向きに回す
+            var rotation = Quaternion.Inverse(transform.rotation) * hole.Space.rotation;
+            var scale = hole.Space.lossyScale.x / transform.lossyScale.x;
+            return new HoleShape(position, rotation, hole.Rect.size * scale + hole.Padding, hole.EdgeWidth ?? edgeWidth);
         }
 
         // 開いている穴は滑らせ、閉じている穴はその場に置いてからフェードインする (前の場所から飛んでくるように見せない)
-        private void SetHole(Vector3 position, Quaternion rotation, Vector2 size)
+        private void Open(Hole hole, HoleShape goal, bool passesClicks)
         {
-            CancelMove();
-            _hasGoal = true;
-            _goalPosition = position;
-            _goalRotation = rotation;
-            _goalSize = size;
-            if (_isHoleOpen && isActiveAndEnabled)
-            {
-                _positionHandle = LMotion.Create(hole.localPosition, position, moveDuration).WithEase(ease).WithScheduler(SCHEDULER)
-                    .BindToLocalPosition(hole).AddTo(this);
-                _rotationHandle = LMotion.Create(hole.localRotation, rotation, moveDuration).WithEase(ease).WithScheduler(SCHEDULER)
-                    .BindToLocalRotation(hole).AddTo(this);
-                _sizeHandle = LMotion.Create(hole.sizeDelta, size, moveDuration).WithEase(ease).WithScheduler(SCHEDULER)
-                    .BindToSizeDelta(hole).AddTo(this);
-            }
-            else
-            {
-                hole.localPosition = position;
-                hole.localRotation = rotation;
-                hole.sizeDelta = size;
-            }
-            OpenHole();
+            hole.MoveHandle.TryCancel();
+            var slides = hole.IsOpen && isActiveAndEnabled;
+            hole.Start = slides ? hole.Current : goal;
+            hole.Goal = goal;
+            hole.Progress = slides ? 0f : 1f;
+            if (slides) hole.MoveHandle = Animate(0f, 1f, moveDuration).Bind(hole, static (v, h) => h.Progress = v).AddTo(this);
+            hole.PassesClicks = passesClicks;
+            hole.IsOpen = true;
+            FadeTo(hole, 1f);
+        }
+
+        private void Close(Hole hole)
+        {
+            if (!hole.IsOpen) return;
+            hole.MoveHandle.TryCancel();
+            hole.IsOpen = false;
+            FadeTo(hole, 0f);
         }
 
         // 暗幕が無効の間は Tween を回さずその場で値を合わせる (一度も有効になっていないと破棄で Tween を止められない)
-        private MotionHandle Fade(float from, float to, Action<float> setter)
+        private void FadeTo(Hole hole, float alpha)
         {
-            if (!isActiveAndEnabled)
-            {
-                setter(to);
-                return default;
-            }
-            return LMotion.Create(from, to, fadeDuration).WithEase(ease).WithScheduler(SCHEDULER).Bind(setter).AddTo(this);
+            hole.FadeHandle.TryCancel();
+            if (isActiveAndEnabled) hole.FadeHandle = Animate(hole.Alpha, alpha, fadeDuration).Bind(hole, static (v, h) => h.Alpha = v).AddTo(this);
+            else hole.Alpha = alpha;
         }
 
-        private void CancelMove()
+        private MotionBuilder<float, NoOptions, FloatMotionAdapter> Animate(float from, float to, float duration)
         {
-            _positionHandle.TryCancel();
-            _rotationHandle.TryCancel();
-            _sizeHandle.TryCancel();
+            return LMotion.Create(from, to, duration).WithEase(ease).WithScheduler(SCHEDULER);
         }
 
         private void Awake()
@@ -186,29 +152,84 @@ namespace Void2610.UnityTemplate
             _image.material = _material;
         }
 
-        // 穴は Tween やレイアウトで毎フレーム形が変わるので、描画直前に合わせる
+        // 穴も暗幕も動いている間は毎フレーム形が変わるので、描画直前に合わせる
         private void LateUpdate()
         {
-            _material.SetFloat(CURTAIN_ALPHA, _curtainAlpha);
-            _material.SetFloat(HOLE_ALPHA, _holeAlpha);
-            if (_holeAlpha <= 0f)
+            var count = 0;
+            foreach (var hole in _holes)
             {
-                _material.SetVector(HOLE_RECT, Vector4.zero);
-                return;
+                if (hole.Alpha <= 0f) continue;
+                var shape = hole.Current;
+                _worldToHoles[count] = shape.ToLocal * transform.worldToLocalMatrix;
+                _holeValues[count] = new Vector4(shape.HalfSize.x, shape.HalfSize.y, shape.EdgeWidth, hole.Alpha);
+                count++;
             }
-            // ぼかしは穴の外へ付ける。内側に取ると、穴の大きさで指した場所の縁まで暗くなる
-            var rect = hole.rect;
-            _material.SetMatrix(WORLD_TO_HOLE, hole.worldToLocalMatrix);
-            _material.SetVector(HOLE_RECT, new Vector4(rect.xMin, rect.yMin, rect.width, rect.height));
-            _material.SetFloat(HOLE_EDGE, edgeWidth);
+            _material.SetFloat(CURTAIN_ALPHA, _curtainAlpha);
+            _material.SetFloat(HOLE_COUNT, count);
+            _material.SetVectorArray(HOLES, _holeValues);
+            _material.SetMatrixArray(WORLD_TO_HOLE, _worldToHoles);
         }
 
         private void OnDestroy()
         {
             _curtainHandle.TryCancel();
-            _holeAlphaHandle.TryCancel();
-            CancelMove();
+            foreach (var hole in _holes)
+            {
+                hole.MoveHandle.TryCancel();
+                hole.FadeHandle.TryCancel();
+            }
             Destroy(_material);
+        }
+
+        /// <summary>穴 1 つの開閉と動き</summary>
+        private sealed class Hole
+        {
+            public bool IsOpen;
+            public bool PassesClicks;
+            public HoleShape Start;
+            public HoleShape Goal;
+            public float Progress;
+            public float Alpha;
+            public MotionHandle MoveHandle;
+            public MotionHandle FadeHandle;
+
+            public HoleShape Current => HoleShape.Lerp(Start, Goal, Progress);
+        }
+
+        /// <summary>穴の形 (暗幕のローカル座標での中心・向き・大きさ・ぼかしの幅)</summary>
+        private readonly struct HoleShape
+        {
+            public Vector2 HalfSize => _size * 0.5f;
+            public float EdgeWidth { get; }
+            /// <summary>暗幕のローカル座標を、穴の中心を原点にした穴の向きの座標へ移す</summary>
+            public Matrix4x4 ToLocal => Matrix4x4.TRS(_position, _rotation, Vector3.one).inverse;
+
+            private readonly Vector3 _position;
+            private readonly Quaternion _rotation;
+            private readonly Vector2 _size;
+
+            public HoleShape(Vector3 position, Quaternion rotation, Vector2 size, float edgeWidth)
+            {
+                _position = position;
+                _rotation = rotation;
+                _size = size;
+                EdgeWidth = edgeWidth;
+            }
+
+            public static HoleShape Lerp(HoleShape from, HoleShape to, float progress)
+            {
+                return new HoleShape(
+                    Vector3.LerpUnclamped(from._position, to._position, progress),
+                    Quaternion.SlerpUnclamped(from._rotation, to._rotation, progress),
+                    Vector2.LerpUnclamped(from._size, to._size, progress),
+                    Mathf.LerpUnclamped(from.EdgeWidth, to.EdgeWidth, progress));
+            }
+
+            public bool Contains(Vector2 point)
+            {
+                var local = ToLocal.MultiplyPoint3x4(point);
+                return Mathf.Abs(local.x) <= HalfSize.x && Mathf.Abs(local.y) <= HalfSize.y;
+            }
         }
     }
 }

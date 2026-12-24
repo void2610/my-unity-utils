@@ -1,4 +1,4 @@
-// 暗幕の指定矩形を抜き、矩形からの距離で境界をぼかす (SpotlightMask が穴の位置を毎フレーム渡す)
+// 暗幕の指定矩形 (いくつでも) を抜き、矩形からの距離で境界をぼかす (SpotlightMask が穴の位置を毎フレーム渡す)
 // Unmask (ステンシル) では二値にしかならず、ふんわりした境界を出せないため専用シェーダにしている
 Shader "Void2610/UI/SpotlightMask"
 {
@@ -8,7 +8,6 @@ Shader "Void2610/UI/SpotlightMask"
         _Color ("Tint", Color) = (1, 1, 1, 1)
         // SpotlightMask がフェードのたびに書き換える (エディタ上でも暗幕が見えるよう既定は 1)
         [HideInInspector] _CurtainAlpha ("Curtain Alpha", Float) = 1
-        [HideInInspector] _HoleAlpha ("Hole Alpha", Float) = 1
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -52,7 +51,7 @@ Shader "Void2610/UI/SpotlightMask"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma target 2.0
+            #pragma target 3.0
             #include "UnityCG.cginc"
             #include "UnityUI.cginc"
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
@@ -77,13 +76,13 @@ Shader "Void2610/UI/SpotlightMask"
             fixed4 _Color;
             fixed4 _TextureSampleAdd;
             float4 _ClipRect;
-            // ワールド座標を穴のローカル座標へ移す行列 (Canvas がメッシュをまとめても崩れないようワールドを経由する)
-            float4x4 _WorldToHole;
-            // 穴の矩形 (穴のローカル座標)。xy = 左下, zw = サイズ。サイズ 0 は穴なし
-            float4 _HoleRect;
-            // 穴の外側のぼかし幅 (穴のローカル座標)
-            float _HoleEdge;
-            float _HoleAlpha;
+            // SpotlightMask.MAX_HOLES と同じ値にする
+            #define MAX_HOLES 8
+            float _HoleCount;
+            // ワールド座標を穴のローカル座標 (穴の中心が原点) へ移す行列 (Canvas がメッシュをまとめても崩れないようワールドを経由する)
+            float4x4 _WorldToHole[MAX_HOLES];
+            // xy = 穴の大きさの半分, z = 穴の外側のぼかし幅 (どちらも穴のローカル座標), w = 穴の不透明度
+            float4 _Holes[MAX_HOLES];
             float _CurtainAlpha;
 
             v2f vert(appdata_t v)
@@ -99,18 +98,18 @@ Shader "Void2610/UI/SpotlightMask"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                half hole = 0;
-                if (_HoleRect.z > 0 && _HoleRect.w > 0)
+                float4 world = mul(unity_ObjectToWorld, i.worldPosition);
+                half curtain = _CurtainAlpha;
+                for (int n = 0; n < (int)_HoleCount; n++)
                 {
-                    float2 local = mul(_WorldToHole, mul(unity_ObjectToWorld, i.worldPosition)).xy;
-                    float2 halfSize = _HoleRect.zw * 0.5;
                     // 矩形の外側への距離。角では等距離線が円弧になるので、ぼかしが広いほど角丸が目立たない
-                    float outside = length(max(abs(local - (_HoleRect.xy + halfSize)) - halfSize, 0));
-                    hole = (1 - smoothstep(0, max(_HoleEdge, 0.0001), outside)) * _HoleAlpha;
+                    float outside = length(max(abs(mul(_WorldToHole[n], world).xy) - _Holes[n].xy, 0));
+                    // 掛け合わせると、隣り合う穴のぼかしが重なる所もなだらかにつながる
+                    curtain *= 1 - (1 - smoothstep(0, max(_Holes[n].z, 0.0001), outside)) * _Holes[n].w;
                 }
 
                 fixed4 color = i.color;
-                color.a *= (1 - hole) * _CurtainAlpha;
+                color.a *= curtain;
 
                 #ifdef UNITY_UI_CLIP_RECT
                 color.a *= UnityGet2DClipping(i.worldPosition.xy, _ClipRect);
