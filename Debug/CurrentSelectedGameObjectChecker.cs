@@ -1,6 +1,4 @@
-using JetBrains.Annotations;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace Void2610.UnityTemplate
 {
@@ -26,15 +24,5 @@ namespace Void2610.UnityTemplate
     /// </summary>
     public class CurrentSelectedGameObjectChecker : MonoBehaviour
     {
-        [SerializeField, CanBeNull] private GameObject targetObject;
-
-        private void Update()
-        {
-            // EventSystem が無いフレーム（シーン遷移中やテストで無効にされた間）でも例外を出さない
-            var eventSystem = EventSystem.current;
-#pragma warning disable VUA1001
-            targetObject = eventSystem ? eventSystem.currentSelectedGameObject : null;
-#pragma warning restore VUA1001
-        }
     }
 }
