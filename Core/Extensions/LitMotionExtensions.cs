@@ -474,6 +474,18 @@ namespace Void2610.UnityTemplate
         }
 
         /// <summary>
+        /// RectTransformを左右に震わせ、元の位置で止める（できない操作の知らせなど）
+        /// 震えている途中で重ねて呼ぶときは、基準の位置がずれないように前のハンドルを完了させてから呼ぶ
+        /// </summary>
+        public static MotionHandle ShakeX(this RectTransform rectTransform, float strength, float duration, int frequency = 6)
+        {
+            return LMotion.Punch.Create(rectTransform.anchoredPosition.x, strength, duration)
+                .WithFrequency(frequency)
+                .BindToAnchoredPositionX(rectTransform)
+                .AddTo(rectTransform.gameObject);
+        }
+
+        /// <summary>
         /// RectTransformをLitMotionで指定サイズに変更（sizeDelta）
         /// </summary>
         public static MotionHandle SizeTo(this RectTransform rectTransform, Vector2 targetSize, float duration, Ease ease = Ease.Linear, bool ignoreTimeScale = false)
