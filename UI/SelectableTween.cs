@@ -2,14 +2,16 @@ using System.Collections.Generic;
 using LitMotion;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace Void2610.UnityTemplate
 {
     /// <summary>
     /// LitMotionを使用した選択状態アニメーション
-    /// EventSystemの選択状態に応じたスケールアニメーションを提供
+    /// EventSystemの選択状態に応じたスケールアニメーションを提供。
+    /// パッドで選ばせない (Navigation が None の) 部品には選択が届かないので、マウスで指している間だけ大きくする
     /// </summary>
-    public class SelectableTween : MonoBehaviour, ISelectHandler, IDeselectHandler
+    public class SelectableTween : MonoBehaviour, ISelectHandler, IDeselectHandler, IPointerEnterHandler, IPointerExitHandler
     {
         [Header("トゥイーン設定")]
         [SerializeField] private float scale = 1.1f;
@@ -91,9 +93,7 @@ namespace Void2610.UnityTemplate
         /// </summary>
         public void OnSelect(BaseEventData eventData)
         {
-            CancelAllMotions();
-            var handle = transform.ScaleTo(Vector3.one * _defaultScale * scale, duration, easeType, ignoreTimeScale: true);
-            _motionHandles.Add(handle);
+            ScaleUp();
         }
 
         /// <summary>
@@ -101,8 +101,29 @@ namespace Void2610.UnityTemplate
         /// </summary>
         public void OnDeselect(BaseEventData eventData)
         {
+            ResetScale();
+        }
+
+        /// <summary>
+        /// マウスで指したとき
+        /// </summary>
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (TryGetComponent<Selectable>(out var selectable) && selectable.IsMouseOnly() && selectable.IsInteractable()) ScaleUp();
+        }
+
+        /// <summary>
+        /// マウスを外したとき。指している間に押せなくなっていても、大きさは戻す
+        /// </summary>
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (TryGetComponent<Selectable>(out var selectable) && selectable.IsMouseOnly()) ResetScale();
+        }
+
+        private void ScaleUp()
+        {
             CancelAllMotions();
-            var handle = transform.ScaleTo(Vector3.one * _defaultScale, duration, easeType, ignoreTimeScale: true);
+            var handle = transform.ScaleTo(Vector3.one * _defaultScale * scale, duration, easeType, ignoreTimeScale: true);
             _motionHandles.Add(handle);
         }
 

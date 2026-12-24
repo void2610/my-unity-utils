@@ -1,6 +1,7 @@
 using JetBrains.Annotations;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using Random = UnityEngine.Random;
 
 namespace Void2610.UnityTemplate
@@ -8,9 +9,10 @@ namespace Void2610.UnityTemplate
 #pragma warning disable VUA1001
     /// <summary>
     /// Selectableに効果音を自動追加するコンポーネント
-    /// EventSystemの選択・決定イベントに応じて効果音を再生
+    /// EventSystemの選択・決定イベントに応じて効果音を再生。
+    /// パッドで選ばせない (Navigation が None の) 部品には選択も決定も届かないので、マウスで指したときと押したときに鳴らす
     /// </summary>
-    public class SelectableSe : MonoBehaviour, ISelectHandler, ISubmitHandler
+    public class SelectableSe : MonoBehaviour, ISelectHandler, ISubmitHandler, IPointerEnterHandler
     {
         [Header("効果音設定")]
         [SerializeField, CanBeNull] private AudioClip selectSe;
@@ -31,6 +33,8 @@ namespace Void2610.UnityTemplate
         [SerializeField] private bool isImportantButton;
 
         private float _lastSelectTime;
+
+        private bool IsMouseOnly => TryGetComponent<Selectable>(out var selectable) && selectable.IsMouseOnly();
 
         /// <summary>
         /// 選択音を手動で再生
@@ -91,12 +95,23 @@ namespace Void2610.UnityTemplate
             PlaySound(submitSe, submitVolume, randomizePitch && !isOnlyRandomizeOnSelect);
         }
 
+        // 選ばせない部品にも決定が届くことはあるが、そのときも押したことになるので、こちらだけで鳴らす
+        private void PlayClickSound()
+        {
+            if (IsMouseOnly) PlaySubmitSound();
+        }
+
         private void PlaySound(AudioClip clip, float volume, bool isRandomPitch)
         {
             if (!clip) return;
 
             var pitch = isRandomPitch ? Random.Range(minPitch, maxPitch) : 1.0f;
             SeManager.Instance.PlaySe(clip, volume, pitch, important: isImportantButton);
+        }
+
+        private void Awake()
+        {
+            if (TryGetComponent<Button>(out var button)) button.onClick.AddListener(PlayClickSound);
         }
 
         /// <summary>
@@ -108,11 +123,19 @@ namespace Void2610.UnityTemplate
         }
 
         /// <summary>
+        /// マウスで指したとき。ホバーで選択される設定なら OnSelect も続けて届くが、クールダウンの間なので二重には鳴らない
+        /// </summary>
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (IsMouseOnly && GetComponent<Selectable>().IsInteractable()) PlaySelectSound();
+        }
+
+        /// <summary>
         /// 決定時
         /// </summary>
         public void OnSubmit(BaseEventData eventData)
         {
-            PlaySubmitSound();
+            if (!IsMouseOnly) PlaySubmitSound();
         }
 
 #if UNITY_EDITOR

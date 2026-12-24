@@ -9,6 +9,11 @@ namespace Void2610.UnityTemplate
     public static class UINavigationExtensions
     {
         /// <summary>
+        /// パッドで選ばせない部品か。Navigation が None なら、方向入力でもクリックでも選択されない
+        /// </summary>
+        public static bool IsMouseOnly(this Selectable selectable) => selectable.navigation.mode == Navigation.Mode.None;
+
+        /// <summary>
         /// UI Selectableのリストにナビゲーションを設定
         /// </summary>
         public static void SetNavigation(this List<Selectable> selectables, bool isHorizontal = true, bool wrapAround = false)
