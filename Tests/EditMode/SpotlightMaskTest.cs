@@ -59,6 +59,16 @@ namespace Void2610.UnityTemplate.Tests
         }
 
         [Test]
+        public void 暗幕を消すと_開いていた穴も閉じる()
+        {
+            _mask.OpenHoles(SpotlightHole.Around(_button));
+
+            _mask.Hide();
+
+            Assert.IsFalse(_mask.IsHoleOpen);
+        }
+
+        [Test]
         public void 上限より多くの穴は開けられない()
         {
             var holes = Enumerable.Repeat(SpotlightHole.Around(_button), SpotlightMask.MAX_HOLES + 1).ToArray();

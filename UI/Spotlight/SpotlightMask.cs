@@ -54,18 +54,17 @@ namespace Void2610.UnityTemplate
             else _curtainAlpha = 1f;
         }
 
-        /// <summary>暗幕をフェードアウトし、消え切ったら無効にする</summary>
+        /// <summary>暗幕をフェードアウトし、消え切ったら穴を閉じて無効にする</summary>
         public void Hide()
         {
             _curtainHandle.TryCancel();
             if (!isActiveAndEnabled)
             {
-                _curtainAlpha = 0f;
-                gameObject.SetActive(false);
+                Deactivate();
                 return;
             }
             _curtainHandle = Animate(_curtainAlpha, 0f, fadeDuration)
-                .WithOnComplete(() => gameObject.SetActive(false))
+                .WithOnComplete(Deactivate)
                 .Bind(v => _curtainAlpha = v).AddTo(this);
         }
 
@@ -98,6 +97,14 @@ namespace Void2610.UnityTemplate
                 if (hole.IsOpen && hole.PassesClicks && hole.Goal.Contains(point)) return false;
             }
             return true;
+        }
+
+        // 穴を開けたまま消すと、次に出したときに前の場所から滑ってきたり、もう照らさない場所が少しの間明るく残ったりする
+        private void Deactivate()
+        {
+            _curtainAlpha = 0f;
+            gameObject.SetActive(false);
+            CloseHoles();
         }
 
         private HoleShape ShapeOf(SpotlightHole hole)
