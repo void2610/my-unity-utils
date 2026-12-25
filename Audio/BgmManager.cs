@@ -79,6 +79,11 @@ namespace Void2610.UnityTemplate
         public string CurrentBgmName => _currentBGM?.name ?? "";
 
         /// <summary>
+        /// 最後に再生を求められたBGM名 (前の曲をフェードアウトしている間も、次の曲の名前を返す)。停止を求められたら空
+        /// </summary>
+        public string RequestedBgmName { get; private set; } = "";
+
+        /// <summary>
         /// 再生中かどうか
         /// </summary>
         public bool IsPlaying => _isPlaying && _audioSource && _audioSource.isPlaying;
@@ -187,6 +192,7 @@ namespace Void2610.UnityTemplate
         public async UniTask Stop(float fadeDuration)
         {
             var version = ++_requestVersion;
+            RequestedBgmName = "";
             _isPlaying = false;
             var resolvedFadeDuration = ResolveFadeOutDuration(fadeDuration);
 
@@ -326,6 +332,7 @@ namespace Void2610.UnityTemplate
         private async UniTaskVoid PlayBGMInternal(SoundData data, float fadeOutDuration, float fadeInDuration, bool loop)
         {
             var version = ++_requestVersion;
+            RequestedBgmName = data.name;
             _isPlaying = true;
             _currentLoop = loop;
             var resolvedFadeOutDuration = ResolveFadeOutDuration(fadeOutDuration);
