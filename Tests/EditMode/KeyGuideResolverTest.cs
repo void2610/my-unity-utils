@@ -23,7 +23,11 @@ namespace Void2610.UnityTemplate.Tests
         }
 
         [TestCase("<Keyboard>/tab", false, ExpectedResult = "keyboard/tab")]
-        [TestCase("<Keyboard>/leftShift", false, ExpectedResult = "keyboard/leftshift")]
+        [TestCase("<Keyboard>/shift", false, ExpectedResult = "keyboard/shift")]
+        [TestCase("<Keyboard>/leftShift", false, ExpectedResult = "keyboard/shift")]
+        [TestCase("<Keyboard>/rightCtrl", false, ExpectedResult = "keyboard/ctrl")]
+        [TestCase("<Keyboard>/leftAlt", false, ExpectedResult = "keyboard/alt")]
+        [TestCase("<Gamepad>/leftShoulder", true, ExpectedResult = "gamepad/leftshoulder")]
         [TestCase("<Mouse>/rightButton", false, ExpectedResult = "mouse/rightbutton")]
         [TestCase("<Gamepad>/buttonSouth", true, ExpectedResult = "gamepad/buttonsouth")]
         [TestCase("<XInputController>/leftStick/up", true, ExpectedResult = "gamepad/leftstick/up")]

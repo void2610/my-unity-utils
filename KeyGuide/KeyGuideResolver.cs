@@ -7,6 +7,7 @@ namespace Void2610.UnityTemplate
     /// <summary>
     /// InputAction の割り当てから、入力アイコンを引くキーを求める。
     /// パッドは XInput / DualShock などの派生レイアウトも "gamepad/" にまとめるので、アイコンはパッド 1 種類分を用意すればよい。
+    /// 左右の修飾キーも "keyboard/shift" のように 1 つにまとめる。
     /// キー割り当ての変更 (ApplyBindingOverride) とバインディングマスク (キーマップの切り替え) を反映する
     /// </summary>
     public static class KeyGuideResolver
@@ -60,8 +61,16 @@ namespace Void2610.UnityTemplate
             if (slash < 0 || slash == path.Length - 1) return null;
 
             var kind = KindOf(path.Substring(1, close - 1), isGamepad);
-            return kind == null ? null : $"{kind}/{path[(slash + 1)..].ToLowerInvariant()}";
+            return kind == null ? null : $"{kind}/{WithoutSide(path[(slash + 1)..].ToLowerInvariant())}";
         }
+
+        private static string WithoutSide(string control) => control switch
+        {
+            "leftshift" or "rightshift" => "shift",
+            "leftctrl" or "rightctrl" => "ctrl",
+            "leftalt" or "rightalt" => "alt",
+            _ => control
+        };
 
         private static InputBinding? DefaultMaskOf(InputAction action)
         {
