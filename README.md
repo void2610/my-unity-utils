@@ -36,12 +36,19 @@ Unityゲーム開発で頻繁に使用するユーティリティスクリプト
 - **TypingField.cs** - uGUI と TextMeshPro の欄を同じに扱う口。`TypingField.Current` が、いま打っている欄
 - **LabelText.cs** - `Text` と `TMP_Text` の文字を同じに扱う口
 - **ScreenKeyboard.inputactions** - 割り当て (A 打つ、X 消す、Y 濁点か空白、LB・RB 面、LT・RT 文字の位置、Start・B おわる)
+- **ScreenKeyboardView.prefab** - 無地の鍵盤。そのまま置いて使える。中の部品は **ScreenKeyView.prefab** (字の鍵)・**ScreenCommandKeyView.prefab** (字でない鍵)・**ScreenKeyIcon.prefab** (ボタンの絵)
 
 使い方:
 
-1. 鍵盤の Prefab を場面の Canvas のいちばん手前に置く。
+1. `ScreenKeyboardView.prefab` を、場面の Canvas (基準 1920x1080) のいちばん手前に置く。
 2. `builder.RegisterEntryPoint(_ => new ScreenKeyboard(view, () => isJapanese), Lifetime.Singleton).AsSelf()` で登録する。2 つ目には、かなの面を出すかを渡す。VContainer を使わないなら、毎コマ `Tick` を呼ぶ。
 3. 取り消しやショートカットを受ける所は、`IsActive` の間は何もしない。Arinn を使うなら `SetMoveBlocker(() => keyboard.IsActive || TypingField.Current.IsActive)` も渡す。
+
+見た目をゲームに合わせるときは、`ScreenKeyboardView.prefab` と `ScreenKeyView.prefab` の Variant を作り、字の鍵の Variant を鍵盤の `letterPrefab` に入れる。
+
+- 書体は空で、TextMeshPro の既定の書体が入る。既定の書体にかなが無いゲームでは、2 つの Variant の文字に、かなのある書体を入れる。
+- ボタンの絵は、`KeyGuideIcon.DefaultIconProvider` を設定したゲームで、コントローラーを使っているときだけ出る。
+- 字でない鍵の日本語 (かな・カナ・英字・空白・消す・おわる) の訳は、ゲームの側で付ける。
 
 打ち終えたときに欄の `onSubmit` は呼ばない。欄を閉じるだけなので、`onEndEdit` で受ける。漢字への変換は持たない。
 
