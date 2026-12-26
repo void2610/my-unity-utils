@@ -21,6 +21,14 @@ static NSArray<GCController *> *Pads(void) {
     return [GCController.controllers filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(GCController *pad, NSDictionary *_) { return pad.extendedGamepad != nil; }]];
 }
 
+static NSSet *HidDevices(NSDictionary *match) {
+    IOHIDManagerRef manager = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone);
+    IOHIDManagerSetDeviceMatching(manager, (__bridge CFDictionaryRef)match);
+    NSSet *devices = CFBridgingRelease(IOHIDManagerCopyDevices(manager));
+    CFRelease(manager);
+    return devices;
+}
+
 static BOOL ActsAsKeyboard(IOHIDDeviceRef device) {
     NSArray *pairs = (__bridge NSArray *)IOHIDDeviceGetProperty(device, CFSTR(kIOHIDDeviceUsagePairsKey));
     for (NSDictionary *pair in pairs) {
@@ -33,13 +41,20 @@ static BOOL ActsAsKeyboard(IOHIDDeviceRef device) {
 EXPORT int GameControllerBridge_IsHidBlocked(void) {
     @autoreleasepool {
         if (IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted) return 0;
-        IOHIDManagerRef manager = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone);
-        IOHIDManagerSetDeviceMatching(manager, (__bridge CFDictionaryRef)@{@kIOHIDDeviceUsagePageKey: @(kHIDPage_GenericDesktop), @kIOHIDDeviceUsageKey: @(kHIDUsage_GD_GamePad)});
-        NSSet *devices = CFBridgingRelease(IOHIDManagerCopyDevices(manager));
-        int blocked = 0;
-        for (id device in devices) blocked |= ActsAsKeyboard((__bridge IOHIDDeviceRef)device);
-        CFRelease(manager);
-        return blocked;
+        for (id device in HidDevices(@{@kIOHIDDeviceUsagePageKey: @(kHIDPage_GenericDesktop), @kIOHIDDeviceUsageKey: @(kHIDUsage_GD_GamePad)})) {
+            if (ActsAsKeyboard((__bridge IOHIDDeviceRef)device)) return 1;
+        }
+        return 0;
+    }
+}
+
+// その機種を GameController からも読めるなら 1
+EXPORT int GameControllerBridge_Supports(int vendorId, int productId) {
+    @autoreleasepool {
+        for (id device in HidDevices(@{@kIOHIDVendorIDKey: @(vendorId), @kIOHIDProductIDKey: @(productId)})) {
+            if ([GCController supportsHIDDevice:(__bridge IOHIDDeviceRef)device]) return 1;
+        }
+        return 0;
     }
 }
 

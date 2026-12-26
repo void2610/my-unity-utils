@@ -113,7 +113,7 @@ Unityゲーム開発で頻繁に使用するユーティリティスクリプト
 
 - Input System は macOS のパッドを HID から読む。Xbox Elite Series 2 のように「キーボードを兼ねる機器」として名乗るパッドは、macOS が「入力監視」(システム設定 → プライバシーとセキュリティ) の許可を求め、許可の無いアプリには入力を渡さない。Input System の一覧には出るのに、押しても何も届かない
 - この許可は実行ファイルごとに覚えられる。署名が ad-hoc のビルドは作り直すたびに別物とみなされるので、前のビルドで許可していても、次のビルドでは効かない
-- 許可が無い間だけ、許可の要らない Apple の GameController から同じパッドを読み、代わりの `Gamepad` として流す。その間は HID のパッドを止めて、入力が二重に届かないようにする。許可があれば何もしない
+- 許可が無い間だけ、許可の要らない Apple の GameController から同じパッドを読み、代わりの `Gamepad` として流す。その間は、代わりのある HID のパッドを止めて、入力が二重に届かないようにする (GameController が扱わないパッドは止めない)。許可があれば何もしない
 - 効いているときは、プレイヤーのログに `[MacGamepadBridge] 「入力監視」の許可が無いので…` が 1 行出る
 - `libGameControllerBridge.dylib` は `System/MacGamepad/Native~/build.sh` で作る (Apple silicon と Intel の両対応)。Windows で Mac 版をビルドするときも使えるよう、作ったものを置いてある
 

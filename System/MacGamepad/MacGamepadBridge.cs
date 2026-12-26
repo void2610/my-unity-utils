@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.HID;
 using UnityEngine.InputSystem.LowLevel;
 
 namespace Void2610.UnityTemplate
@@ -21,6 +22,8 @@ namespace Void2610.UnityTemplate
 
         private static readonly List<Gamepad> _pads = new();
         private static readonly List<GamepadState> _states = new();
+        private static readonly List<Gamepad> _replacedPads = new();
+        private static readonly HashSet<int> _checkedDeviceIds = new();
         private static int _connectedCount;
 
         [DllImport(LIBRARY, EntryPoint = "GameControllerBridge_IsHidBlocked")]
@@ -31,6 +34,9 @@ namespace Void2610.UnityTemplate
 
         [DllImport(LIBRARY, EntryPoint = "GameControllerBridge_Read")]
         private static extern int ReadPad(int index, out GamepadState state);
+
+        [DllImport(LIBRARY, EntryPoint = "GameControllerBridge_Supports")]
+        private static extern int IsSupported(int vendorId, int productId);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Initialize()
@@ -57,8 +63,7 @@ namespace Void2610.UnityTemplate
             }
             if (_pads.Count == 0) return;
 
-            // 塞がれていない別のパッドがあると同じ入力が二重に届くので、HID のパッドは後からつないだものも止める
-            SetHidPadsEnabled(false);
+            DisableReplacedPads();
             for (var i = 0; i < _pads.Count; i++)
             {
                 // 触っていない間も送ると、最後に触った入力がパッドのままになる
@@ -73,11 +78,14 @@ namespace Void2610.UnityTemplate
             foreach (var pad in _pads) InputSystem.RemoveDevice(pad);
             _pads.Clear();
             _states.Clear();
-            if (count == 0)
+            foreach (var pad in _replacedPads)
             {
-                SetHidPadsEnabled(true);
-                return;
+                if (pad.added) InputSystem.EnableDevice(pad);
             }
+            _replacedPads.Clear();
+            _checkedDeviceIds.Clear();
+            if (count == 0) return;
+
             for (var i = 0; i < count; i++)
             {
                 _pads.Add(InputSystem.AddDevice<Gamepad>($"MacGamepad{i}"));
@@ -86,13 +94,16 @@ namespace Void2610.UnityTemplate
             Debug.Log($"[MacGamepadBridge] 「入力監視」の許可が無いので、パッド {count} 台を GameController から読みます");
         }
 
-        private static void SetHidPadsEnabled(bool isEnabled)
+        // 塞がれていないパッドは HID からも届くので、同じ入力が二重にならないよう、代わりのある HID のパッドを止める
+        private static void DisableReplacedPads()
         {
             foreach (var pad in Gamepad.all)
             {
-                if (pad.enabled == isEnabled || pad.description.interfaceName != HID_INTERFACE) continue;
-                if (isEnabled) InputSystem.EnableDevice(pad);
-                else InputSystem.DisableDevice(pad);
+                if (pad.description.interfaceName != HID_INTERFACE || !_checkedDeviceIds.Add(pad.deviceId)) continue;
+                var descriptor = HID.HIDDeviceDescriptor.FromJson(pad.description.capabilities);
+                if (IsSupported(descriptor.vendorId, descriptor.productId) == 0) continue;
+                InputSystem.DisableDevice(pad);
+                _replacedPads.Add(pad);
             }
         }
 
