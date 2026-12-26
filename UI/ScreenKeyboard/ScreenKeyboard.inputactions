@@ -1,0 +1,217 @@
+{
+    "version": 1,
+    "name": "ScreenKeyboard",
+    "maps": [
+        {
+            "name": "Typing",
+            "id": "ade0f887-dc89-4081-ba44-e7b1b44e64ce",
+            "actions": [
+                {
+                    "name": "Move",
+                    "type": "Value",
+                    "id": "c1c81d7a-342e-4d42-b2db-4b92ab0be94a",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                },
+                {
+                    "name": "Type",
+                    "type": "Button",
+                    "id": "cb158fbf-4357-4b57-b7f2-7eafa9ce322d",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Erase",
+                    "type": "Button",
+                    "id": "74215e6f-a368-42a1-812c-80117e2e8a37",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Assist",
+                    "type": "Button",
+                    "id": "c0272c8d-b3e0-4be4-8265-2dfae366d451",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "PreviousPage",
+                    "type": "Button",
+                    "id": "25d61695-f04b-480f-945f-c280abb61e58",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "NextPage",
+                    "type": "Button",
+                    "id": "00b63197-2fbe-4fea-876a-a261b64801dd",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Back",
+                    "type": "Button",
+                    "id": "e018ecb4-ad51-4350-9321-40c36002c037",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Forward",
+                    "type": "Button",
+                    "id": "538ca728-ccdb-4d12-badb-d828b80f6661",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Done",
+                    "type": "Button",
+                    "id": "97451f6e-7d5d-4641-950e-bf5f397b7d9e",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "path": "<Gamepad>/leftStick",
+                    "id": "2ca213d7-238d-4303-ba84-9eb510fa8e04",
+                    "action": "Move",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/dpad",
+                    "id": "813f8b0a-1391-46ca-a286-b14bc2dae710",
+                    "action": "Move",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/buttonSouth",
+                    "id": "85b966d2-5a76-4a95-b2d8-2d3f6e631514",
+                    "action": "Type",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/buttonWest",
+                    "id": "c6d495c2-916d-4be2-ace2-f4ec7702a004",
+                    "action": "Erase",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/buttonNorth",
+                    "id": "3d442cf9-55c9-4d90-8dc9-b267f6c80421",
+                    "action": "Assist",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/leftShoulder",
+                    "id": "de1dde94-8a19-4fcf-a3a8-c10f22c908ba",
+                    "action": "PreviousPage",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/rightShoulder",
+                    "id": "595a360e-c925-4ac8-a53f-c02fe23adfac",
+                    "action": "NextPage",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/leftTrigger",
+                    "id": "3307a0f9-78ee-4b33-a45d-5ed872229bc6",
+                    "action": "Back",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/rightTrigger",
+                    "id": "0ca93b25-6576-4474-9b4d-e57361c74f0c",
+                    "action": "Forward",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/start",
+                    "id": "5b432bb4-2105-4abd-8913-48fcc43355e6",
+                    "action": "Done",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                },
+                {
+                    "name": "",
+                    "path": "<Gamepad>/buttonEast",
+                    "id": "d920a140-979d-4749-bdd5-ea9c6652bbaf",
+                    "action": "Done",
+                    "isComposite": false,
+                    "isPartOfComposite": false,
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ""
+                }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}

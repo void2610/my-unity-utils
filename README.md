@@ -23,6 +23,28 @@ Unityゲーム開発で頻繁に使用するユーティリティスクリプト
 - **UILineRenderer.cs** - UI用ライン描画
 - **Spotlight/SpotlightMask.cs** - 暗幕に縁のぼけた穴を開けて場所を示す (チュートリアルのクリック位置の誘導。穴の中のクリックは下へ通す。シェーダ・マテリアル同梱)
 
+### UI/ScreenKeyboard/ (8ファイル)
+
+コントローラーと、画面に触れる指だけで文字を打てる、画面のキーボード。uGUI の `InputField` と `TMP_InputField` のどちらの欄にも、欄の側を変えずに付く。Steam の SDK は使わない。
+
+- **ScreenKeyboard.cs** - 進行役。選んで打っている欄を毎コマ見て、コントローラーを手にしていれば (Steam Deck では指でも) 出す。本物のキーで打ち始めたら引っ込む
+- **ScreenKeyboardView.cs** - 鍵盤の見た目。Prefab の根に置き、板・行・鍵を結ぶ
+- **ScreenKeyView.cs** - 鍵 1 つ。`Button` は押したときに選択を移して欄を閉じるので、使わない
+- **TypedLine.cs** - 打っている字を写す行。長い字は文字の位置に合わせて送る
+- **ScreenKeys.cs** - 面 (かな・カナ・英字) の字の並びと、鍵の行き来
+- **TypedText.cs** - 打っている字と文字の位置。濁点・半濁点・小さい字の切り替えもここ
+- **TypingField.cs** - uGUI と TextMeshPro の欄を同じに扱う口。`TypingField.Current` が、いま打っている欄
+- **LabelText.cs** - `Text` と `TMP_Text` の文字を同じに扱う口
+- **ScreenKeyboard.inputactions** - 割り当て (A 打つ、X 消す、Y 濁点か空白、LB・RB 面、LT・RT 文字の位置、Start・B おわる)
+
+使い方:
+
+1. 鍵盤の Prefab を場面の Canvas のいちばん手前に置く。
+2. `builder.RegisterEntryPoint(_ => new ScreenKeyboard(view, () => isJapanese), Lifetime.Singleton).AsSelf()` で登録する。2 つ目には、かなの面を出すかを渡す。VContainer を使わないなら、毎コマ `Tick` を呼ぶ。
+3. 取り消しやショートカットを受ける所は、`IsActive` の間は何もしない。Arinn を使うなら `SetMoveBlocker(() => keyboard.IsActive || TypingField.Current.IsActive)` も渡す。
+
+打ち終えたときに欄の `onSubmit` は呼ばない。欄を閉じるだけなので、`onEndEdit` で受ける。漢字への変換は持たない。
+
 ### Animation/ (3ファイル)
 
 - **FloatMove.cs** - オブジェクトの浮遊アニメーション
