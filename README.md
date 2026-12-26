@@ -61,6 +61,7 @@ Unityゲーム開発で頻繁に使用するユーティリティスクリプト
 - **InputActionExtensions.cs** - Input System + R3統合
 - **IrisShot.cs** - アイリスショットトランジション
 - **LicenseService.cs** - ライセンス管理サービス
+- **MacGamepad/MacGamepadBridge.cs** - macOS で、Xbox Elite Series 2 のような「キーボードを兼ねるパッド」を「入力監視」の許可なしで使えるようにする (下の「macOS のパッド」)
 - **RandomManager.cs** - シード付き乱数生成
 - **RenderTextureAspectManager.cs** - RenderTextureアスペクト管理
 - **TweetService.cs** - Twitter投稿サービス
@@ -105,6 +106,16 @@ Unityゲーム開発で頻繁に使用するユーティリティスクリプト
 - 音声の取り込み手順 (`AudioImporter`) で取り込まれたのに AudioClip になっていない `Assets/` 配下のファイルを探し、1 件でもあれば `BuildFailedException` でビルドを止める。使っていない音声でも止める (取り込めない音声が残っていること自体が直すべき状態のため)
 - 止めるのは前処理 (`IPreprocessBuildWithReport`) ではなく、その前の準備段 (`BuildPlayerProcessor.PrepareForBuild`)。前処理の 1 つが例外を投げても Unity は残りの前処理を呼び続けるため、性能テストのパッケージが `Assets/Resources` に書く一時ファイル (`PerformanceTestRun*.json`) が、走らない後処理に消されずに作業ツリーへ残る
 - EditMode テスト `AudioImportBuildGuardTest` が、プロジェクトの音声がすべて AudioClip として取り込まれていることと、壊れた wav でビルドが止まることを確かめる
+
+## 🎮 macOS のパッド (MacGamepadBridge)
+
+置くだけで効き、設定は要らない。macOS のビルドでだけ動く (エディタでは動かない)。
+
+- Input System は macOS のパッドを HID から読む。Xbox Elite Series 2 のように「キーボードを兼ねる機器」として名乗るパッドは、macOS が「入力監視」(システム設定 → プライバシーとセキュリティ) の許可を求め、許可の無いアプリには入力を渡さない。Input System の一覧には出るのに、押しても何も届かない
+- この許可は実行ファイルごとに覚えられる。署名が ad-hoc のビルドは作り直すたびに別物とみなされるので、前のビルドで許可していても、次のビルドでは効かない
+- 許可が無い間だけ、許可の要らない Apple の GameController から同じパッドを読み、代わりの `Gamepad` として流す。その間は HID のパッドを止めて、入力が二重に届かないようにする。許可があれば何もしない
+- 効いているときは、プレイヤーのログに `[MacGamepadBridge] 「入力監視」の許可が無いので…` が 1 行出る
+- `libGameControllerBridge.dylib` は `System/MacGamepad/Native~/build.sh` で作る (Apple silicon と Intel の両対応)。Windows で Mac 版をビルドするときも使えるよう、作ったものを置いてある
 
 ## 🔧 使用方法
 
