@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Void2610.UnityTemplate
 {
@@ -28,7 +27,6 @@ namespace Void2610.UnityTemplate
             }
         }
 
-        [FormerlySerializedAs("_serializedList")]
         [SerializeField]
         private List<Pair> serializedList = new List<Pair>();
 #pragma warning restore IDE1006

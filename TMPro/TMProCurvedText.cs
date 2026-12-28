@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 /// <summary>
 /// AnimationCurveとcurveScaleでシンプルにカーブさせるテキスト
@@ -11,9 +10,7 @@ public class TMProCurvedText : MonoBehaviour
 {
 #pragma warning disable IDE1006
     [Header("カーブ")]
-    [FormerlySerializedAs("_vertexCurve")]
     [SerializeField] private AnimationCurve vertexCurve = new(new Keyframe(0, 0), new Keyframe(0.5f, 0.25f), new Keyframe(1, 0f));
-    [FormerlySerializedAs("_curveScale")]
     [SerializeField] private float curveScale = 100.0f;
 #pragma warning restore IDE1006
 
