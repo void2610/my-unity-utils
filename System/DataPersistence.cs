@@ -64,7 +64,7 @@ namespace Void2610.UnityTemplate
 #else
                 // 書いている途中で落ちても前の内容が残るよう、別のファイルに書き終えてから置き換える
                 var filePath = GetFilePath(key);
-                var temporaryPath = filePath + ".tmp";
+                var temporaryPath = GetTemporaryFilePath(filePath);
                 File.WriteAllText(temporaryPath, data);
                 if (File.Exists(filePath)) File.Replace(temporaryPath, filePath, null);
                 else File.Move(temporaryPath, filePath);
@@ -150,6 +150,39 @@ namespace Void2610.UnityTemplate
                 return false;
             }
         }
+
+        /// <summary>
+        /// 指定キーの本体と書きかけの一時ファイルを消す。両方が存在しない場合も成功とし、退避分を消せない場合は本体を残す。
+        /// </summary>
+        public static bool TryDeleteDataWithTemporary(string key)
+        {
+            try
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                return !PlayerPrefs.HasKey(key) || DeleteData(key);
+#else
+                var filePath = GetFilePath(key);
+                File.Delete(GetTemporaryFilePath(filePath));
+                File.Delete(filePath);
+                return true;
+#endif
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // 保存先自体が無い場合は、削除済みと同じ
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private static string GetTemporaryFilePath(string filePath) => filePath + ".tmp";
 
         /// <summary>
         /// ファイルパスを取得（非WebGL環境用）

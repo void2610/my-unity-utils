@@ -51,5 +51,28 @@ namespace Void2610.UnityTemplate.Tests
             Assert.That(DataPersistence.SaveData(KEY, "2"), Is.False);
             Assert.That(DataPersistence.LoadData(KEY), Is.EqualTo("1"));
         }
+        [Test]
+        public void 一時ファイルと本体をキー単位で消し繰り返しも成功する()
+        {
+            DataPersistence.SaveData(KEY, "1");
+            File.WriteAllText(Path.Combine(_directory, KEY + ".json.tmp"), "途中");
+            DataPersistence.SaveData("other", "2");
+            Assert.That(DataPersistence.TryDeleteDataWithTemporary(KEY), Is.True);
+            Assert.That(DataPersistence.DataExists(KEY), Is.False);
+            Assert.That(Directory.GetFiles(_directory), Is.EqualTo(new[] { Path.Combine(_directory, "other.json") }));
+            Assert.That(DataPersistence.TryDeleteDataWithTemporary(KEY), Is.True);
+        }
+
+        [Test]
+        public void 一時ファイルを消せないときは本体を残す()
+        {
+            DataPersistence.SaveData(KEY, "1");
+            var obstacle = Directory.CreateDirectory(Path.Combine(_directory, KEY + ".json.tmp"));
+            Assert.That(DataPersistence.TryDeleteDataWithTemporary(KEY), Is.False);
+            Assert.That(DataPersistence.LoadData(KEY), Is.EqualTo("1"));
+            obstacle.Delete();
+            Assert.That(DataPersistence.TryDeleteDataWithTemporary(KEY), Is.True);
+        }
+
     }
 }
